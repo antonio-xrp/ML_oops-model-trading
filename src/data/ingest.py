@@ -8,7 +8,7 @@ def descargar_ohlcv(
     exchange_id: str = "binance",
     symbol: str = "BTC/USDT",
     timeframe: str = "4h",
-    desde: str = "2018-01-01T00:00:00Z",
+    desde: str = "2020-03-01T00:00:00Z",
     limite_por_request: int = 1000,
 ) -> pd.DataFrame:
     """Descarga velas OHLCV paginadas desde un exchange vía ccxt.
@@ -43,10 +43,10 @@ def descargar_ohlcv(
         filas.extend(lote)
         since = int(lote[-1][0]) + tf_ms
 
-    columnas: list[str] = ["timestamp", "open", "high", "low", "close", "volume"]
+    columnas: list[str] = ["datetime", "open", "high", "low", "close", "volume"]
     df: pd.DataFrame = pd.DataFrame(filas, columns=columnas)
-    df["timestamp"] = pd.to_datetime(df["timestamp"], unit="ms", utc=True)
-    df = df.drop_duplicates("timestamp").set_index("timestamp").sort_index()
+    df["datetime"] = pd.to_datetime(df["datetime"], unit="ms", utc=True)
+    df = df.drop_duplicates("datetime").set_index("datetime").sort_index()
 
     # Quitar la vela en curso (aún no cerrada)
     cierre_vela: pd.Series = df.index.to_series() + pd.Timedelta(milliseconds=tf_ms)
