@@ -8,10 +8,14 @@ authors = [
 ]
 requires-python = ">=3.13"
 dependencies = [
+    "arch>=8.0.0",
     "ccxt>=4.5.91",
     "httpx>=0.28.1",
+    "lightgbm>=4.7.0",
     "pandas>=3.1.0",
     "pyarrow>=26.0.1",
+    "scikit-learn>=1.9.1",
+    "ta-lib>=0.8.3",
 ]
 
 [project.scripts]

@@ -7,7 +7,7 @@ import pandas as pd
 def descargar_ohlcv(
     exchange_id: str = "binance",
     symbol: str = "BTC/USDT",
-    timeframe: str = "4h",
+    timeframe: str = "1h",
     desde: str = "2020-03-01T00:00:00Z",
     limite_por_request: int = 1000,
 ) -> pd.DataFrame:
@@ -59,7 +59,7 @@ if __name__ == "__main__":
     df: pd.DataFrame = descargar_ohlcv()
 
     # directorio raiz del proyecto
-    ROOT_DIR = Path(__file__).resolve().parents[2]
+    ROOT_DIR = Path(__file__).resolve().parents[3]
     DATA_DIR = ROOT_DIR / "data"
     archivo = DATA_DIR / "btcusdt_4h.parquet"
 
