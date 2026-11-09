@@ -61,7 +61,7 @@ if __name__ == "__main__":
     # directorio raiz del proyecto
     ROOT_DIR = Path(__file__).resolve().parents[3]
     DATA_DIR = ROOT_DIR / "data"
-    archivo = DATA_DIR / "btcusdt_4h.parquet"
+    archivo = DATA_DIR / "btcusdt_1h.parquet"
 
     # guardamos
     df.to_parquet(archivo)

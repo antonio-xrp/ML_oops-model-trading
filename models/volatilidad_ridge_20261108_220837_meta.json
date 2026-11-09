@@ -1,0 +1,18 @@
+{
+  "nombre": "volatilidad_ridge",
+  "version": "20261108_220837",
+  "features": [
+    "vol_6h",
+    "vol_1d",
+    "vol_1w",
+    "vol_1m",
+    "vol_rel"
+  ],
+  "percentiles": [
+    0.003679432957733784,
+    0.005938932508045912
+  ],
+  "horizonte_horas": 24,
+  "n_observaciones": 76748,
+  "fecha_entrenamiento": "2026-11-08T22:08:37.435837+00:00"
+}
