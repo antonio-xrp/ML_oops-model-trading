@@ -24,3 +24,7 @@ training:
   gap_walkforward: 24
   holdout_frac: 0.2
   min_ventanas_positivas_frac: 0.6
+
+mlflow:
+  tracking_uri: "sqlite:///mlflow.db"
+  experiment_name: "volatilidad_btc"

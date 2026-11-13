@@ -41,16 +41,31 @@ class TrainingConfig(BaseModel):
     min_ventanas_positivas_frac: float = Field(gt=0, le=1)
 
 
+class MLflowConfig(BaseModel):
+    tracking_uri: str
+    experiment_name: str
+
+    @property
+    def tracking_uri_abs(self) -> str:
+        # convierte sqlite:///mlflow.db (relativo) en una ruta absoluta anclada a PROJECT_ROOT
+        if self.tracking_uri.startswith("sqlite:///") and not self.tracking_uri.startswith("sqlite:////"):
+            rel_path = self.tracking_uri.replace("sqlite:///", "")
+            return f"sqlite:///{PROJECT_ROOT / rel_path}"
+        return self.tracking_uri
+
+
 class Config(BaseModel):
     data: DataConfig
     models_dir: Path
     target: TargetConfig
     features: FeaturesConfig
     training: TrainingConfig
+    mlflow: MLflowConfig
 
     @property
     def models_dir_abs(self) -> Path:
         return PROJECT_ROOT / self.models_dir
+
 
 
 def cargar_config(path: Path | str | None = None) -> Config:

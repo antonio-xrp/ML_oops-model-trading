@@ -1,10 +1,36 @@
-# Python-generated files
+# Entornos y cache de Python
 __pycache__/
-*.py[oc]
-build/
-dist/
-wheels/
-*.egg-info
+*.pyc
+*.pyo
+.venv/
+venv/
+*.egg-info/
 
-# Virtual environments
-.venv
+# MLflow
+mlruns/
+mlflow.db
+mlartifacts/
+
+# Datos (pesados, no van al repo — se regeneran con el pipeline)
+data/raw/*.parquet
+data/processed/*.parquet
+data/*.parquet
+
+# Modelos entrenados (se regeneran, o se versionan aparte si quieres conservarlos)
+models/*.pkl
+models/*.json
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Entornos/config local
+.env
+.env.local
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+
+# uv (el lock SÍ se versiona, pero por si acaso)
+.python-version

@@ -13,6 +13,8 @@ from mo_trading.config import CONFIG
 from mo_trading.training.evaluate import walk_forward_evaluacion
 from mo_trading.training.model import construir_pipeline
 
+# Metada informe API
+
 
 def _construir_metadata(data: pd.DataFrame, feats: list[str]) -> dict:
     """Metadata descriptiva del modelo, derivada de los datos de entrenamiento."""
@@ -31,10 +33,12 @@ def _construir_metadata(data: pd.DataFrame, feats: list[str]) -> dict:
 def guardar_modelo(modelo, meta: dict) -> None:
     """Persiste el modelo y su metadata localmente (lo que la API carga en runtime)."""
     models_dir = CONFIG.models_dir_abs
+
     models_dir.mkdir(parents=True, exist_ok=True)
 
     version = meta["version"]
     joblib.dump(modelo, models_dir / f"volatilidad_ridge_{version}.pkl")
+
     with open(models_dir / f"volatilidad_ridge_{version}_meta.json", "w") as fh:
         json.dump(meta, fh, indent=2)
 
@@ -48,16 +52,26 @@ def entrenar_y_registrar(
     también localmente para que la API lo cargue sin depender de un
     servidor MLflow en runtime.
     """
-    with mlflow.start_run(run_name=f"volatilidad_ridge_{datetime.now(UTC):%Y%m%d_%H%M%S}"):
-        mlflow.log_params({
-            "alpha": CONFIG.training.ridge_alpha,
-            "horizonte_horas": CONFIG.target.horizonte_horas,
-            "features": feats,
-        })
+    mlflow.set_tracking_uri(CONFIG.mlflow.tracking_uri_abs)
+    mlflow.set_experiment(CONFIG.mlflow.experiment_name)
+
+    with mlflow.start_run(
+        run_name=f"volatilidad_ridge_{datetime.now(UTC):%Y%m%d_%H%M%S}"
+    ):
+
+    # Parámetros que se usa en el modelo
+        mlflow.log_params(
+            {
+                "alpha": CONFIG.training.ridge_alpha,
+                "horizonte_horas": CONFIG.target.horizonte_horas,
+                "features": feats,
+            }
+        )
 
         # 1. Walk-forward
         reporte = walk_forward_evaluacion(dev, feats)
         mlflow.log_metric("frac_ventanas_ganadas", reporte["frac_ventanas_ganadas"])
+        
         for _, row in reporte["detalle"].iterrows():
             mlflow.log_metric(f"MAE_ventana_{int(row['ventana'])}", row["MAE"])
 
@@ -82,8 +96,9 @@ def entrenar_y_registrar(
         modelo_final.fit(data[feats], data["std_futura"])
 
         mlflow.sklearn.log_model(
-            modelo_final, "modelo", registered_model_name="volatilidad_btc_ridge"
+            modelo_final, name="modelo", registered_model_name="volatilidad_btc_ridge"
         )
+
         mlflow.log_dict(meta, "meta.json")
         mlflow.set_tag("estado", "aprobado")
 
