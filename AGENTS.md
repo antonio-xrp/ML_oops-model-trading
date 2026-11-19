@@ -18,14 +18,12 @@ Pipeline de machine learning para predecir la volatilidad futura de BTC/USDT med
 - Mantener separadas ingesta, etiquetado, features y entrenamiento.
 - Reutilizar `training/model.py:construir_pipeline` como única factoría del modelo.
 - No duplicar lógica del pipeline en notebooks.
-- Consultar el código existente antes de introducir nuevas abstracciones.
 
 ## Machine Learning Rules
 
 - Evitar cualquier forma de **data leakage**: las features deben ser estrictamente causales y el target debe utilizar información futura.
 - Respetar las dependencias y el orden de construcción entre target y features.
 - Si la puerta de aceptación falla, no guardar el artefacto del modelo ni registrarlo como modelo válido; la run de MLflow puede conservar las métricas y quedar marcada como `rechazado`.
-- No modificar horizonte, features, splits, baseline ni criterios de aceptación sin autorización.
 
 ## Commands
 
@@ -56,17 +54,23 @@ Pipeline de machine learning para predecir la volatilidad futura de BTC/USDT med
 
 ## Workflow
 
-1. Inspeccionar el código afectado antes de modificarlo.
-2. Planificar los cambios que involucren target, features o validación temporal.
-3. Mantener los cambios pequeños y enfocados.
-4. Ejecutar los tests relevantes y verificar la configuración cuando corresponda.
-5. Ejecutar Ruff sobre los archivos modificados.
-6. Revisar `git status --short`.
+1. Leer `docs/constitution.md` y la spec activa (`specs/NNN-*/`) antes de tocar código.
+2. Inspeccionar el código afectado antes de modificarlo.
+3. Planificar los cambios que involucren target, features o validación temporal.
+4. Mantener los cambios pequeños y enfocados.
+5. Ejecutar los tests relevantes y verificar la configuración cuando corresponda.
+6. Ejecutar Ruff sobre los archivos modificados.
+7. Revisar `git status --short`.
 
-Al finalizar, informar:
+Al finalizar, informar archivos modificados, cambios realizados, verificaciones y resultados, necesidad de regenerar datos o modelos e impacto sobre métricas y artefactos.
 
-- Archivos modificados.
-- Cambios realizados.
-- Verificaciones ejecutadas y resultados.
-- Necesidad de regenerar datos o modelos.
-- Impacto sobre métricas y artefactos.
+## Memoria
+
+- Al empezar, lee `MEMORY.md` para conocer el estado del proyecto y las decisiones
+  tomadas.
+- Al terminar una tarea, actualízalo: estado actual, decisiones importantes (con su
+  porqué) y errores a evitar.
+- Mantenlo breve (máximo ~50 líneas): resume o elimina lo que ya no aporte.
+- Si algo se convierte en una regla permanente, propón moverlo a `AGENTS.md` en lugar de
+  dejarlo en la memoria.
+- No guardes nunca datos sensibles (claves, tokens, datos personales).
