@@ -7,8 +7,11 @@ from mo_trading.features.volatility import construir_features_volatilidad
 from mo_trading.labeling.volatility_target import construir_target_volatilidad
 
 
+#Generamos datos ficticios (Mocking)
 def _generar_df_ficticio(n: int = 1000, seed: int = 0) -> pd.DataFrame:
     """OHLCV sintético, suficiente para calcular todas las features (incluye vol_1m)."""
+    
+    #Genera datos aleatorios
     rng = np.random.default_rng(seed)
     close = 50_000 * np.exp(np.cumsum(rng.normal(0, 0.004, n)))
     fechas = pd.date_range("2024-01-01", periods=n, freq="1h", tz="UTC")
@@ -33,10 +36,10 @@ def test_features_no_usan_datos_futuros():
 
     # Versión A: calculamos features viendo TODO el dataframe (incluye "futuro")
     f_completo, feats = construir_features_volatilidad(df_completo)
-    fila_con_futuro = f_completo.iloc[corte]
+    fila_con_futuro = f_completo.iloc[corte] # Extraemos la fila 800
 
     # Versión B: calculamos features viendo SOLO datos hasta `corte` (como en producción real)
-    df_hasta_corte = df_completo.iloc[: corte + 1]
+    df_hasta_corte = df_completo.iloc[: corte + 1] # 800 filas
     f_hasta_corte, _ = construir_features_volatilidad(df_hasta_corte)
     fila_sin_futuro = f_hasta_corte.iloc[-1]
 
