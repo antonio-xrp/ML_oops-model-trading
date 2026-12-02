@@ -1,9 +1,11 @@
 data:
+  exchange_id: "binance"
   raw_path: "data/raw/btcusdt_1h.parquet"
   processed_path: "data/processed/dataset_volatilidad.parquet"
   symbol: "BTC/USDT"
   timeframe: "1h"
   desde: "2018-01-01T00:00:00Z"
+  max_gap_horas: 1
 
 models_dir: "models"
 
@@ -22,8 +24,14 @@ training:
   ridge_alpha: 1.0
   n_splits_walkforward: 5
   gap_walkforward: 24
+  gap_holdout: 24
   holdout_frac: 0.2
   min_ventanas_positivas_frac: 0.6
+  ventana_percentiles_dias: 365
+
+inference:
+  min_velas_requeridas: 750
+  cache_ttl_segundos: 300
 
 mlflow:
   tracking_uri: "sqlite:///mlflow.db"

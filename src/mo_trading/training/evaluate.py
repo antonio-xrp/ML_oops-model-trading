@@ -10,9 +10,9 @@ from mo_trading.training.splits import walk_forward_splits
 
 def walk_forward_evaluacion(dev: pd.DataFrame, feats: list[str]) -> dict:
     """Corre walk-forward, compara contra el baseline naive, y evalúa la puerta de aceptación."""
-    
+
     X, y = dev[feats], dev["std_futura"]
-    
+
     resultados = []
 
     for k, (train_idx, test_idx) in enumerate(
@@ -25,7 +25,7 @@ def walk_forward_evaluacion(dev: pd.DataFrame, feats: list[str]) -> dict:
         pred = modelo.predict(X.iloc[test_idx])
 
         y_te = y.iloc[test_idx]
-        
+
         baseline_te = dev["vol_1d"].iloc[test_idx]
 
         resultados.append(

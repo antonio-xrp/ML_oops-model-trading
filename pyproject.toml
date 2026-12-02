@@ -1,28 +1,26 @@
 [project]
 name = "mo-trading"
 version = "0.1.0"
-description = "Add your description here"
+description = "MVP de predicción de volatilidad realizada (24h) para BTC/USDT con pipeline MLOps y API."
 readme = "README.md"
 authors = [
     { name = "Antonio", email = "antoniopalaciosorihuela@gmail.com" }
 ]
 requires-python = ">=3.13"
 dependencies = [
-    "arch>=8.0.0",
     "ccxt>=4.5.91",
-    "httpx>=0.28.1",
-    "lightgbm>=4.7.0",
+    "joblib>=1.4.0",
     "mlflow>=3.18.0",
+    "numpy>=2.0.0",
     "pandas>=3.1.0",
     "pyarrow>=26.0.1",
     "pydantic>=2.14.3",
     "pyyaml>=6.0.3",
     "scikit-learn>=1.9.1",
-    "ta-lib>=0.8.3",
 ]
 
 [project.scripts]
-mo-trading = "mo_trading:main"
+mo-trading = "mo_trading.cli:main"
 
 [build-system]
 requires = ["uv_build>=0.12.23,<0.13.0"]
@@ -33,3 +31,15 @@ dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.3",
 ]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+extend-exclude = ["notebooks"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "RUF"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

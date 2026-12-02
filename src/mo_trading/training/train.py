@@ -55,11 +55,8 @@ def entrenar_y_registrar(
     mlflow.set_tracking_uri(CONFIG.mlflow.tracking_uri_abs)
     mlflow.set_experiment(CONFIG.mlflow.experiment_name)
 
-    with mlflow.start_run(
-        run_name=f"volatilidad_ridge_{datetime.now(UTC):%Y%m%d_%H%M%S}"
-    ):
-
-    # Parámetros que se usa en el modelo
+    with mlflow.start_run(run_name=f"volatilidad_ridge_{datetime.now(UTC):%Y%m%d_%H%M%S}"):
+        # Parámetros que se usa en el modelo
         mlflow.log_params(
             {
                 "alpha": CONFIG.training.ridge_alpha,
@@ -71,7 +68,7 @@ def entrenar_y_registrar(
         # 1. Walk-forward
         reporte = walk_forward_evaluacion(dev, feats)
         mlflow.log_metric("frac_ventanas_ganadas", reporte["frac_ventanas_ganadas"])
-        
+
         for _, row in reporte["detalle"].iterrows():
             mlflow.log_metric(f"MAE_ventana_{int(row['ventana'])}", row["MAE"])
 

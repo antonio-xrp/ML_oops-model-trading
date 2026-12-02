@@ -1,0 +1,88 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+import yaml
+from pydantic import ValidationError
+
+from mo_trading.config import DEFAULT_CONFIG_PATH, ENV_CONFIG_VAR, PROJECT_ROOT, cargar_config
+
+
+def test_cargar_config_por_defecto() -> None:
+    """La configuración principal debe cargar y validar todos los bloques requeridos."""
+    cfg = cargar_config()
+
+    assert cfg.data.exchange_id == "binance"
+    assert cfg.data.symbol == "BTC/USDT"
+    assert cfg.data.timeframe == "1h"
+    assert cfg.data.max_gap_horas == 1
+    assert cfg.target.horizonte_horas == 24
+    assert cfg.training.gap_walkforward == 24
+    assert cfg.training.gap_holdout == 24
+    assert cfg.training.ventana_percentiles_dias == 365
+    assert cfg.inference.min_velas_requeridas >= 720
+    assert len(cfg.features.nombres) > 0
+
+
+def test_rutas_absolutas_se_resuelven_contra_project_root() -> None:
+    """Las rutas relativas del YAML deben anclarse a PROJECT_ROOT."""
+    cfg = cargar_config()
+
+    assert cfg.data.raw_path_abs == PROJECT_ROOT / cfg.data.raw_path
+    assert cfg.data.processed_path_abs == PROJECT_ROOT / cfg.data.processed_path
+    assert cfg.models_dir_abs == PROJECT_ROOT / cfg.models_dir
+    assert cfg.mlflow.tracking_uri_abs == f"sqlite:///{PROJECT_ROOT / 'mlflow.db'}"
+
+
+def test_cargar_config_desde_variable_entorno(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """MO_TRADING_CONFIG debe permitir sobreescribir la ruta del archivo de configuración."""
+    with DEFAULT_CONFIG_PATH.open(encoding="utf-8") as fh:
+        datos = yaml.safe_load(fh)
+    datos["data"]["symbol"] = "BTC/USDT"
+    datos["training"]["ridge_alpha"] = 2.5
+
+    archivo_custom = tmp_path / "custom_config.yaml"
+    with archivo_custom.open("w", encoding="utf-8") as fh:
+        yaml.safe_dump(datos, fh)
+
+    monkeypatch.setenv(ENV_CONFIG_VAR, str(archivo_custom))
+    cfg = cargar_config()
+
+    assert cfg.training.ridge_alpha == 2.5
+
+
+def test_cargar_config_archivo_inexistente_lanza_error(tmp_path: Path) -> None:
+    """Debe fallar explícitamente si la ruta indicada no existe."""
+    with pytest.raises(FileNotFoundError):
+        cargar_config(tmp_path / "no_existe.yaml")
+
+
+@pytest.mark.parametrize(
+    ("seccion", "clave", "valor_invalido"),
+    [
+        ("target", "horizonte_horas", 0),
+        ("training", "holdout_frac", 1.0),
+        ("training", "gap_holdout", -1),
+        ("training", "ridge_alpha", 0.0),
+        ("data", "max_gap_horas", 0),
+        ("inference", "min_velas_requeridas", 0),
+        ("features", "nombres", []),
+    ],
+)
+def test_config_rechaza_parametros_invalidos(
+    tmp_path: Path, seccion: str, clave: str, valor_invalido: object
+) -> None:
+    """Pydantic debe rechazar parámetros fuera de dominio."""
+    with DEFAULT_CONFIG_PATH.open(encoding="utf-8") as fh:
+        datos = yaml.safe_load(fh)
+    datos[seccion][clave] = valor_invalido
+
+    archivo_invalido = tmp_path / "invalido.yaml"
+    with archivo_invalido.open("w", encoding="utf-8") as fh:
+        yaml.safe_dump(datos, fh)
+
+    with pytest.raises(ValidationError):
+        cargar_config(archivo_invalido)

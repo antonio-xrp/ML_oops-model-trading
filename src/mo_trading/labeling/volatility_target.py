@@ -16,7 +16,5 @@ def construir_target_volatilidad(df: pd.DataFrame, horizonte: int = 24) -> pd.Da
     """
     df = df.copy()
     df["retorno_log"] = np.log(df["close"]).diff()
-    df["std_futura"] = (
-        df["retorno_log"].shift(-1).rolling(horizonte).std().shift(-(horizonte - 1))
-    )
+    df["std_futura"] = df["retorno_log"].shift(-1).rolling(horizonte).std().shift(-(horizonte - 1))
     return df
