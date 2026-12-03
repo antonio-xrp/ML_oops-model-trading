@@ -12,13 +12,15 @@ Principios innegociables del proyecto. Todo plan, cambio, experimento e implemen
 
 5. **Trazabilidad y promoción segura**: distinguir modelos aceptados y rechazados. Si un modelo falla la puerta de aceptación, conservar las métricas de evaluación en MLflow marcándolo como `rechazado`, sin guardarlo ni registrarlo como válido. Un modelo nuevo solo reemplaza a producción (`@champion`) si supera los criterios de aceptación y la política Champion vs Challenger.
 
-6. **Calidad verificable e incremental**: todo comportamiento crítico debe contar con pruebas automatizadas reproducibles. Después de cada paso o proceso implementado se deben ejecutar los tests y verificaciones de linting correspondientes antes de avanzar al siguiente paso.
+6. **Paridad train/serve**: entrenamiento e inferencia deben ejecutar exactamente las mismas funciones de features y pipeline (`features/` nunca depende de `labeling/`), y la API en runtime no depende de un servidor MLflow activo.
 
-7. **Configuración externalizada**: ningún parámetro del sistema (activo, exchange, horizontes, umbrales, hiperparámetros, rutas) se codifica como literal en `src/`. Vive en configuración versionada (`config/config.yaml`), validada con Pydantic y sobreescribible vía variable de entorno para portabilidad local → VPS.
+7. **Calidad verificable e incremental**: todo comportamiento crítico debe contar con pruebas automatizadas reproducibles. Después de cada paso o proceso implementado se deben ejecutar los tests y verificaciones de linting correspondientes antes de avanzar al siguiente paso.
 
-8. **Simplicidad proporcional**: toda dependencia o herramienta de infraestructura nueva (modelos, orquestación, almacenamiento, despliegue) debe justificar qué problema actual resuelve que la opción más simple no resuelve.
+8. **Configuración externalizada**: ningún parámetro del sistema (activo, exchange, horizontes, umbrales, hiperparámetros, rutas) se codifica como literal en `src/`. Vive en configuración versionada (`config/config.yaml`), validada con Pydantic y sobreescribible vía variable de entorno para portabilidad local → VPS.
 
-9. **Observabilidad post-despliegue**: en predicción de volatilidad a 24h, la verdad observada llega automáticamente 24 horas después. El desempeño en producción debe monitorearse contra la volatilidad realizada real (T+24h) y contra cambios de distribución (drift), no solo con métricas offline.
+9. **Simplicidad proporcional**: toda dependencia o herramienta de infraestructura nueva (modelos, orquestación, almacenamiento, despliegue) debe justificar qué problema actual resuelve que la opción más simple no resuelve.
+
+10. **Observabilidad post-despliegue**: en predicción de volatilidad a 24h, la verdad observada llega automáticamente 24 horas después. El desempeño en producción debe monitorearse contra la volatilidad realizada real (T+24h) y contra cambios de distribución (drift), no solo con métricas offline.
 
 ## Gobernanza
 

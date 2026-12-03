@@ -34,10 +34,12 @@ flowchart LR
 
 ```text
 mo_trading/
-├── AGENTS.md                 # Reglas operativas para agentes y desarrolladores
-├── MEMORY.md                 # Estado vivo breve del proyecto
+├── GEMINI.md                 # Reglas mínimas y particularidades del repo
+├── HANDOFF.md                # Foto viva de estado entre sesiones
 ├── README.md                 # Guía rápida
 ├── pyproject.toml            # Dependencias MVP, CLI, Ruff y Pytest
+├── .agents/skills/           # Skills bajo demanda (sdd, handoff)
+├── specs/                    # Especificaciones y planes por feature (SDD)
 ├── config/config.yaml        # Única fuente de verdad de parámetros
 ├── docs/
 │   ├── constitucion.md       # Principios innegociables (v2.0)
