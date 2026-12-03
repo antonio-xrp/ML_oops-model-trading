@@ -9,7 +9,7 @@
 
 ## Bloque 1 — Exploración previa sobre el histórico real
 
-- [ ] **T1 — Exploración de reglas sobre el histórico real en notebook** *(~20 min)*
+- [x] **T1 — Exploración de reglas sobre el histórico real en notebook** *(~20 min)*
   - **Archivos:** `notebooks/03_validacion_ingesta_spec001.ipynb`
   - **RF / Criterios que cubre:** Criterio de finalización 1 (Sección 7), verificación empírica de `RF-2`, `RF-3`, `RF-4`, `RF-6`.
   - **Hecho cuando:** el notebook se ejecuta de principio a fin sobre `data/raw/btcusdt_1h.parquet`, confirma `0` errores bloqueantes según `RF-2` y `RF-3`, y muestra explícitamente el conteo de huecos reales (`> 1h`), su duración máxima con pares `(marca_anterior, marca_posterior)` y el conteo de velas con `volume == 0`.
@@ -18,13 +18,13 @@
 
 ## Bloque 2 — Núcleo puro de validación (`src/mo_trading/data/validation.py`)
 
-- [ ] **T2 — Modelos tipados y funciones puras de tiempo y combinación incremental** *(~25 min)*
+- [x] **T2 — Modelos tipados y funciones puras de tiempo y combinación incremental** *(~25 min)*
   - **Archivos:** `src/mo_trading/data/validation.py`, `tests/test_data_validation.py`
   - **Alcance:** definir `HuecoTemporal`, `ResumenAdvertencias`, `ResultadoValidacion`, `parsear_intervalo`, `parsear_y_validar_desde`, `filtrar_velas_cerradas`, `combinar_historico_incremental` y `verificar_discrepancia_desde` (sin `Any` ni E/S).
   - **RF que cubre:** `RF-1`, `RF-3`, `RF-6` (Principios 1, 6, 8).
   - **Hecho cuando:** `uv run pytest tests/test_data_validation.py -v` pasa cubriendo `desde` válido/inválido/futuro, borde exacto de vela cerrada (`<= referencia_utc`), combinación incremental sin sobrescribir historia ni deduplicar duplicados internos del lote y advertencia de discrepancia de `desde`, y `uv run ruff check src/mo_trading/data/validation.py tests/test_data_validation.py` pasa sin errores.
 
-- [ ] **T3 — Validaciones bloqueantes acumuladas de estructura, dominio e integridad temporal** *(~30 min)*
+- [x] **T3 — Validaciones bloqueantes acumuladas de estructura, dominio e integridad temporal** *(~30 min)*
   - **Archivos:** `src/mo_trading/data/validation.py`, `tests/test_data_validation.py`
   - **Alcance:** implementar `validar_estructura_y_dominio` y `validar_integridad_temporal` acumulando la lista completa de errores sin detenerse en el primero (esquema exacto de 5 columnas OHLCV, UTC explícito, `NaN`/`inf`, precios `<= 0`, consistencia OHLC, `volume < 0`, aceptación de rango nulo con `volume > 0`, duplicados, orden creciente, alineación exacta `1h` y defensa en profundidad contra velas abiertas/futuras).
   - **RF que cubre:** `RF-2`, `RF-3` (Principios 1, 6).
@@ -74,7 +74,7 @@
   - **RF que cubre:** `RF-1`, `RF-5`, `RF-6`.
   - **Hecho cuando:** `uv run pytest tests/test_cli.py -v` verifica códigos de salida `0` (`aprobado`, `sin_cambios`) y `1` (`rechazado`), presencia del resumen en salida estándar y aborto de `train` ante ingesta rechazada, y `uv run ruff check` pasa sin errores.
 
-- [ ] **T10 — Validación final completa sobre el repositorio, histórico real y actualización de `MEMORY.md`** *(~15 min)*
-  - **Archivos:** `MEMORY.md`
+- [ ] **T10 — Validación final completa sobre el repositorio, histórico real y actualización de `HANDOFF.md`** *(~15 min)*
+  - **Archivos:** `HANDOFF.md`
   - **RF / Criterios que cubre:** Criterios de finalización 1–4 de `spec.md`, Principios 3 y 7 de `docs/constitucion.md`.
-  - **Hecho cuando:** `uv run pytest -v`, `uv run ruff check .` y `uv run ruff format --check .` pasan al 100%, una verificación en frío (sin red) con `validar_ohlcv` sobre `data/raw/btcusdt_1h.parquet` emite `aprobado` (`0` errores bloqueantes y advertencias esperadas de huecos/volumen `0`), `MEMORY.md` queda actualizado (<50 líneas) registrando el cierre de `spec 001` y `git status --short` solo muestra los archivos contemplados en `plan.md`.
+  - **Hecho cuando:** `uv run pytest -q`, `uv run ruff check .` y `uv run ruff format --check .` pasan al 100%, una verificación en frío (sin red) con `validar_ohlcv` sobre `data/raw/btcusdt_1h.parquet` emite `aprobado` (`0` errores bloqueantes y advertencias esperadas de huecos/volumen `0`), `HANDOFF.md` queda actualizado (~45 líneas máx.) registrando el cierre de `spec 001` y `git status --short` solo muestra los archivos contemplados en `plan.md`.
