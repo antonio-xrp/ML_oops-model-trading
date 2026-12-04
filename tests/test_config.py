@@ -17,6 +17,9 @@ def test_cargar_config_por_defecto() -> None:
     assert cfg.data.symbol == "BTC/USDT"
     assert cfg.data.timeframe == "1h"
     assert cfg.data.max_gap_horas == 1
+    assert cfg.data.limite_por_request == 1000
+    assert cfg.data.max_reintentos == 3
+    assert cfg.data.backoff_base_segundos == 1.0
     assert cfg.target.horizonte_horas == 24
     assert cfg.training.gap_walkforward == 24
     assert cfg.training.gap_holdout == 24
@@ -68,6 +71,10 @@ def test_cargar_config_archivo_inexistente_lanza_error(tmp_path: Path) -> None:
         ("training", "gap_holdout", -1),
         ("training", "ridge_alpha", 0.0),
         ("data", "max_gap_horas", 0),
+        ("data", "limite_por_request", 0),
+        ("data", "limite_por_request", 1001),
+        ("data", "max_reintentos", -1),
+        ("data", "backoff_base_segundos", -0.1),
         ("inference", "min_velas_requeridas", 0),
         ("features", "nombres", []),
     ],

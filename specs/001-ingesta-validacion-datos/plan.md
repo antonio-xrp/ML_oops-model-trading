@@ -23,7 +23,7 @@ Sin nuevas dependencias en `pyproject.toml`. Requiere confirmar 3 campos nuevos 
   - **Archivos:** `notebooks/03_validacion_ingesta_spec001.ipynb` · **RF:** Criterio 1, verificación empírica `RF-4..RF-6`.
   - **Hecho cuando:** el notebook se ejecuta sobre `data/raw/btcusdt_1h.parquet`, confirma `0` errores bloqueantes y muestra el conteo real de huecos `> 1h` (duración máxima y pares) y velas con `volume == 0`.
 
-- [ ] **Bloque 2 — Configuración externalizada y núcleo puro de validación**
+- [x] **Bloque 2 — Configuración externalizada y núcleo puro de validación**
   - **Archivos:** `config/config.yaml`, `src/mo_trading/config.py`, `tests/test_config.py`, `src/mo_trading/data/validation.py`, `tests/test_data_validation.py` · **RF:** `RF-1, RF-2, RF-4, RF-5, RF-6, RF-7`.
   - **Hecho cuando:** `DataConfig` valida los 3 parámetros nuevos y `validation.py` + tests concisos parametrizados cubren `desde` válido/inválido/futuro, velas cerradas, combinación incremental, cada regla bloqueante de `RF-4`/`RF-5` (incluyendo acumulación múltiple y rango nulo con `volume > 0`), anomalías de `RF-6` (`1` vela, huecos, `volume == 0`, tramo incremental), SHA-256 determinístico en `us`/`ms`/`ns` y los 3 estados del resumen; `uv run pytest -q`, `uv run ruff check .` y `uv run ruff format --check .` pasan en verde.
 

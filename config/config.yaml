@@ -6,6 +6,9 @@ data:
   timeframe: "1h"
   desde: "2018-01-01T00:00:00Z"
   max_gap_horas: 1
+  limite_por_request: 1000
+  max_reintentos: 3
+  backoff_base_segundos: 1.0
 
 models_dir: "models"
 

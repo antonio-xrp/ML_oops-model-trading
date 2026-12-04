@@ -24,6 +24,9 @@ class DataConfig(BaseModel):
     timeframe: str = Field(min_length=1)
     desde: str = Field(min_length=1)
     max_gap_horas: int = Field(ge=1)
+    limite_por_request: int = Field(ge=1, le=1000)
+    max_reintentos: int = Field(ge=0)
+    backoff_base_segundos: float = Field(ge=0.0)
 
     @property
     def raw_path_abs(self) -> Path:
