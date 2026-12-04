@@ -31,6 +31,6 @@ Sin nuevas dependencias en `pyproject.toml`. Requiere confirmar 3 campos nuevos 
   - **Archivos:** `src/mo_trading/data/ingest.py`, `tests/test_data_ingest.py` · **RF:** `RF-1, RF-2, RF-3, RF-5, RF-6, RF-7`.
   - **Hecho cuando:** `cargar_historico_local`, `guardar_parquet_atomico`, `descargar_ohlcv` y `ejecutar_ingesta_validada` están cubiertos en `tests/test_data_ingest.py` (con `tmp_path`, `FakeExchange` y `sleep_fn` sin red) para: inicial exitosa, inicial vacía, incremental, `sin_cambios` sin reescribir disco, histórico corrupto (`0` llamadas), `exchange` sin `fetchOHLCV`, reintento exitoso en `ccxt.NetworkError`, agotamiento de reintentos todo-o-nada, fallo inmediato sin reintento en `ccxt.ExchangeError`, cursor estancado, duplicados internos en lote nuevo, fallo de escritura atómica y discrepancia/`desde` inválida; `uv run pytest -q` y `uv run ruff` en verde.
 
-- [ ] **Bloque 4 — Integración CLI y verificación en frío**
+- [x] **Bloque 4 — Integración CLI y verificación en frío**
   - **Archivos:** `src/mo_trading/cli.py`, `tests/test_cli.py` · **RF:** `RF-1, RF-7`, Criterios 1–2.
   - **Hecho cuando:** `mo-trading ingest` y `train` imprimen el resumen y retornan códigos `0`/`1` (verificado en `tests/test_cli.py`, incluyendo aborto de `train` ante rechazo), una ejecución en frío de `validar_ohlcv` sobre `data/raw/btcusdt_1h.parquet` emite `aprobado`, y `uv run pytest -q`, `uv run ruff check .` y `uv run ruff format --check .` pasan al 100%.

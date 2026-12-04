@@ -20,42 +20,35 @@ def ejecutar_info(cfg: Config) -> None:
     print(f"  MLflow URI:    {cfg.mlflow.tracking_uri_abs}")
 
 
-def ejecutar_ingest(cfg: Config) -> None:
-    """Descarga velas OHLCV según la configuración activa y las guarda en raw_path."""
-    from mo_trading.data.ingest import descargar_ohlcv
+def ejecutar_ingest(cfg: Config) -> int:
+    """Ejecuta la ingesta incremental validada, imprime el resumen y retorna 0 o 1."""
+    from mo_trading.data.ingest import ejecutar_ingesta_validada
+    from mo_trading.data.validation import formatear_resumen_ingesta
 
-    print(
-        f"Descargando {cfg.data.symbol} ({cfg.data.timeframe}) "
-        f"desde {cfg.data.exchange_id} a partir de {cfg.data.desde}..."
-    )
-    df = descargar_ohlcv(
-        exchange_id=cfg.data.exchange_id,
-        symbol=cfg.data.symbol,
-        timeframe=cfg.data.timeframe,
-        desde=cfg.data.desde,
-    )
-    cfg.data.raw_path_abs.parent.mkdir(parents=True, exist_ok=True)
-    df.to_parquet(cfg.data.raw_path_abs)
-    print(f"Dataset raw guardado en {cfg.data.raw_path_abs} ({len(df):,} filas)")
+    resultado = ejecutar_ingesta_validada(cfg)
+    print(formatear_resumen_ingesta(resultado))
+    return 0 if resultado.estado in {"aprobado", "sin_cambios"} else 1
 
 
-def ejecutar_train(cfg: Config) -> None:
-    """Ejecuta el pipeline completo: ingesta, target, features, splits y entrenamiento."""
-    from mo_trading.data.ingest import descargar_ohlcv
+def ejecutar_train(cfg: Config) -> int:
+    """Ejecuta el pipeline completo: ingesta validada, target, features, splits y entrenamiento."""
+    import pandas as pd
+
+    from mo_trading.data.ingest import ejecutar_ingesta_validada
+    from mo_trading.data.validation import formatear_resumen_ingesta
     from mo_trading.features.volatility import construir_features_volatilidad
     from mo_trading.labeling.volatility_target import construir_target_volatilidad
     from mo_trading.training.splits import hold_out_split
     from mo_trading.training.train import entrenar_y_registrar
 
-    print("1. Descargando datos...")
-    df = descargar_ohlcv(
-        exchange_id=cfg.data.exchange_id,
-        symbol=cfg.data.symbol,
-        timeframe=cfg.data.timeframe,
-        desde=cfg.data.desde,
-    )
-    cfg.data.raw_path_abs.parent.mkdir(parents=True, exist_ok=True)
-    df.to_parquet(cfg.data.raw_path_abs)
+    print("1. Ejecutando ingesta validada...")
+    resultado_ingesta = ejecutar_ingesta_validada(cfg)
+    print(formatear_resumen_ingesta(resultado_ingesta))
+    if resultado_ingesta.estado == "rechazado":
+        print("Ingesta rechazada. Se detiene el pipeline de entrenamiento.")
+        return 1
+
+    df = pd.read_parquet(cfg.data.raw_path_abs)
 
     print("2. Construyendo target y features...")
     df = construir_target_volatilidad(df, horizonte=cfg.target.horizonte_horas)
@@ -74,10 +67,11 @@ def ejecutar_train(cfg: Config) -> None:
 
     if resultado is None:
         print("Modelo NO pasó la puerta de aceptación. No se actualizó producción.")
-        return
+        return 0
 
     _modelo, meta = resultado
     print(f"   Modelo guardado: {meta['version']}")
+    return 0
 
 
 def construir_parser() -> argparse.ArgumentParser:
@@ -107,10 +101,11 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.comando == "info":
         ejecutar_info(cfg)
-    elif args.comando == "ingest":
-        ejecutar_ingest(cfg)
-    elif args.comando == "train":
-        ejecutar_train(cfg)
+        return 0
+    if args.comando == "ingest":
+        return ejecutar_ingest(cfg)
+    if args.comando == "train":
+        return ejecutar_train(cfg)
 
     return 0
 
