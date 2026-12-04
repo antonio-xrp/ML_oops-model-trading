@@ -1,6 +1,6 @@
 # Spec 001 — Ingesta Incremental, Resiliencia y Validación OHLCV
 
-- **Estado:** aprobada
+- **Estado:** implementada
 - **Activo e intervalo:** `BTC/USDT`, velas `1h` · **Referencia:** [docs/constitucion.md](../../docs/constitucion.md)
 
 ## Contexto y objetivo
