@@ -27,7 +27,7 @@ Sin nuevas dependencias en `pyproject.toml`. Requiere confirmar 3 campos nuevos 
   - **Archivos:** `config/config.yaml`, `src/mo_trading/config.py`, `tests/test_config.py`, `src/mo_trading/data/validation.py`, `tests/test_data_validation.py` · **RF:** `RF-1, RF-2, RF-4, RF-5, RF-6, RF-7`.
   - **Hecho cuando:** `DataConfig` valida los 3 parámetros nuevos y `validation.py` + tests concisos parametrizados cubren `desde` válido/inválido/futuro, velas cerradas, combinación incremental, cada regla bloqueante de `RF-4`/`RF-5` (incluyendo acumulación múltiple y rango nulo con `volume > 0`), anomalías de `RF-6` (`1` vela, huecos, `volume == 0`, tramo incremental), SHA-256 determinístico en `us`/`ms`/`ns` y los 3 estados del resumen; `uv run pytest -q`, `uv run ruff check .` y `uv run ruff format --check .` pasan en verde.
 
-- [ ] **Bloque 3 — Borde de E/S, resiliencia CCXT e ingesta incremental**
+- [x] **Bloque 3 — Borde de E/S, resiliencia CCXT e ingesta incremental**
   - **Archivos:** `src/mo_trading/data/ingest.py`, `tests/test_data_ingest.py` · **RF:** `RF-1, RF-2, RF-3, RF-5, RF-6, RF-7`.
   - **Hecho cuando:** `cargar_historico_local`, `guardar_parquet_atomico`, `descargar_ohlcv` y `ejecutar_ingesta_validada` están cubiertos en `tests/test_data_ingest.py` (con `tmp_path`, `FakeExchange` y `sleep_fn` sin red) para: inicial exitosa, inicial vacía, incremental, `sin_cambios` sin reescribir disco, histórico corrupto (`0` llamadas), `exchange` sin `fetchOHLCV`, reintento exitoso en `ccxt.NetworkError`, agotamiento de reintentos todo-o-nada, fallo inmediato sin reintento en `ccxt.ExchangeError`, cursor estancado, duplicados internos en lote nuevo, fallo de escritura atómica y discrepancia/`desde` inválida; `uv run pytest -q` y `uv run ruff` en verde.
 
