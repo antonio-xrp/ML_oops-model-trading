@@ -3,27 +3,25 @@
 > Foto viva de estado para abrir sesiones limpias entre fases (sobrescribir con `/handoff`, no acumular histórico).
 
 ## Objetivo activo
-Iniciar **Fase 1 · Spec 003 (`003-training-splits-metricas-modelo`)**: incorporar `gap_holdout=24` en `training/splits.py`, percentiles de régimen sobre ventana reciente de `365d` (`docs/api_contract.md`), métricas `MAE/RMSE/QLIKE/R²`, evaluación de calibración/log-target y regeneración limpia del dataset y modelo productivo.
+**Fase 1 · Spec 003 (`003-training-splits-metricas-modelo`)** en fase **`implement`** (`Bloque 1/5` cerrado): promover a `src/` splits temporales con purga (`>= 24h`), pipeline calibrado (`Ridge` lineal `target_transform="none"` + cota positiva `min_prediccion=1e-6`), métricas `MAE/RMSE/QLIKE/R²`, doble compuerta (`walk-forward` + `hold-out`), percentiles `365d` y `--sin-ingesta`.
 
-## Estado verificado (2026-12-04)
-- **Fase 0 y Spec 001 (`001-ingesta-validacion-datos`):** cerradas (`implementada`, `CUMPLIDA`).
-  - `data/raw/btcusdt_1h.parquet`: `78,115` velas (`2018-01-01` → `2026-12-04T20:00Z`), `27` huecos `> 1h` (`122h` faltantes, máx. `34h`), `3` velas `volume == 0`, SHA-256 `e5611ee6145b92750a9d8e89dc9e186a1ad6c663ac66f6ab026433b563f8259c`.
-- **Spec 002 (`002-features-paridad-gaps`): CERRADA (`implementada`, veredicto `CUMPLIDA`).**
-  - `src/mo_trading/features/volatility.py` desacoplado de `labeling/` (`validar_serie_horaria`, `calcular_retornos_log_horarios`, `construir_features_volatilidad`), `src/mo_trading/labeling/volatility_target.py` (target `100%` estricto en `(t, t + H]`), `src/mo_trading/cli.py` (ensamblaje independiente en `ejecutar_train`), `config/config.yaml` y `src/mo_trading/config.py` (`ventanas_volatilidad_horas`, `ventana_volumen_horas: 20`, `cobertura_minima: 0.9`, `horizonte_horas >= 2`).
-  - Notebook validado con resumen final: `notebooks/04_validacion_features_gaps_spec002.ipynb` (`27` saltos multi-hora → `0`, `76,195` filas supervisadas limpias, `0` infinitos, `vol_rel = 0.0` en `volume == 0`, invarianza causal `OK`).
-  - Verificación real: `uv run pytest -q` (`112 passed`), `uv run ruff check .` (`All checks passed!`), `uv run ruff format --check .` (`39 files already formatted`), chequeo en frío de `src/` sobre `data/raw/btcusdt_1h.parquet` en verde.
-- **Hallazgo técnico vigente (`pandas 3.1`):** Parquet carga índice en `datetime64[us, UTC]` y `Timestamp.as_unit("ms").value` devuelve `ns`; para aritmética temporal exacta usar `.as_unit("ns").asi8`.
+## Estado verificado (2026-12-05)
+- **Spec 001 y Spec 002:** cerradas (`implementada`, `CUMPLIDA`). `data/raw/btcusdt_1h.parquet`: `78,115` velas, SHA-256 `e5611ee6145b92750a9d8e89dc9e186a1ad6c663ac66f6ab026433b563f8259c`.
+- **Spec 003 — Bloque 1 cerrado (`notebooks/05_validacion_training_spec003.ipynb`):**
+  - Dataset limpio Spec 002: `76,195` filas (`2018-01-31` → `2026-12-03T20:00Z`), `min(std_futura) = min(vol_1d) = 0.000455 > 0` (`0` ceros/no finitos).
+  - Purga `24h`: `dev = 60,933`, `23` purgadas, `holdout = 15,239`, cero solapamiento `(t, t + 24h]` en `hold-out` y `5` ventanas WF.
+  - **Ganador en `dev` (sin consultar `hold-out`):** **`Ridge` lineal (`none`, `alpha = 1.0`)** — `MAE = 0.001975` vs `0.002340` (`-15.6%`, `5/5`), `RMSE = 0.002996` (`-15.4%`), `QLIKE = 0.4622` vs `0.8484` (`-45.5%`, `5/5`), `R² = +0.2667`, calibración OOF `0.987–1.045` en los 5 quintiles, `min_pred = 0.002113 > 0`. `log` y `log_smearing` sobre features lineales explotan exponencialmente en marzo 2020 (`R² = -7.34 / -10.04`).
+  - **Percentiles `365d`:** `p33 = 0.003009` (`-18.2%` vs histórico `0.003678`) y `p66 = 0.004592` (`-22.3%` vs `0.005909`), rejilla `p0..p100` (`101` valores) monótona.
+- **Verificación real:** `uv run pytest -q` (`112 passed`), `uv run ruff check .` (`All checks passed!`), `uv run ruff format --check .` (`41 files already formatted`).
 
 ## Decisiones vigentes
-- Flujo `@sdd` Lean en 4 fases (`spec → plan → implement → validate`), `docs/constitucion.md` (`v2.0`) y regla transversal de cerrar cada notebook de validación con una celda final de resumen conciso y veredicto para promover a `src/`.
-- Dependencia unidireccional `labeling → features` (`features/` nunca importa `labeling/`); datos crudos en `data/raw/` nunca se imputan (`NaN` solo en malla horaria temporal en memoria).
-- **Foco inmediato (Spec 003):** cerrar las deudas restantes de Fase 1 en `src/mo_trading/training/` (`splits.py`, `evaluate.py`, `train.py`, `baselines.py`, `model.py`) y regenerar `data/processed/dataset_volatilidad.parquet` y modelo (pedir confirmación antes de sobrescribir `data/`, `models/` o `mlflow.db`).
+- Mantener `target_transform: "none"` y `ridge_alpha: 1.0` como default productivo en `config/config.yaml` (añadiendo `modelo_nombre: "volatilidad_btc_ridge"`, `target_transform: "none"` y `min_prediccion: 1.0e-6` para positividad estricta garantizada).
+- Pedir confirmación explícita antes de editar `config/config.yaml` (Bloque 2) y antes de sobrescribir `data/`, `models/` y `mlflow.db` (Bloque 5).
 
 ## Archivos activos (rutas exactas)
-- `GEMINI.md`, `docs/constitucion.md`, `docs/architecture.md`, `docs/api_contract.md`
-- `specs/002-features-paridad-gaps/{spec,plan}.md` (`implementada`)
-- `src/mo_trading/training/` (`splits.py`, `baselines.py`, `model.py`, `evaluate.py`, `train.py`) — foco principal de Spec 003
-- `config/config.yaml`, `src/mo_trading/config.py`, `src/mo_trading/cli.py`, `tests/`
+- `specs/003-training-splits-metricas-modelo/{spec,plan}.md` (`Bloque 1/5` `[x]`)
+- `notebooks/05_validacion_training_spec003.ipynb` (ejecutado con veredicto)
+- `config/config.yaml`, `src/mo_trading/config.py`, `src/mo_trading/training/{splits,model,baselines,evaluate,train}.py`, `src/mo_trading/cli.py`
 
 ## Próximo paso exacto
-En una sesión limpia, ejecutar `/sdd spec 003-training-splits-metricas-modelo` para especificar `gap_holdout=24`, percentiles de régimen sobre `365d`, métricas `MAE/RMSE/QLIKE/R²`, evaluación de calibración/log-target y regeneración limpia de dataset y modelo.
+Confirmar modificación de `config/config.yaml` y ejecutar `/sdd implement 003-training-splits-metricas-modelo Bloque 2` (configuración validada, splits con purga y pipeline calibrado + tests).
