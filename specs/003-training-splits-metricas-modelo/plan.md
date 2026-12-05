@@ -25,18 +25,18 @@ Sin nuevas dependencias en `pyproject.toml`. Requerirá confirmación previa del
   - **Archivos:** `notebooks/05_validacion_training_spec003.ipynb` · **RF:** `RF-1, RF-2, RF-4, RF-5`, Criterio 1.
   - **Hecho cuando:** el notebook corre limpio sobre `data/raw/btcusdt_1h.parquet`, verifica positividad de `std_futura` y `vol_1d`, cero fuga en purgas `24h`, tabla comparativa en `dev` (lineal vs `log` vs `log_smearing` y `alpha`), diagnóstico de calibración, contraste `365d` vs histórico y cierra con celda de resumen conciso y veredicto para promover a `src/`.
 
-- [ ] **Bloque 2 — Configuración validada, splits con purga y pipeline calibrado** *(confirmar antes de editar `config/config.yaml`)*
+- [x] **Bloque 2 — Configuración validada, splits con purga y pipeline calibrado** *(confirmar antes de editar `config/config.yaml`)*
   - **Archivos:** `config/config.yaml`, `src/mo_trading/config.py`, `src/mo_trading/training/{splits,model}.py`, `tests/test_{config,splits,model}.py` · **RF:** `RF-1, RF-4, RF-7`.
   - **Hecho cuando:** `Config` rechaza `gap < horizonte_horas` y valida `modelo_nombre` y `target_transform`; `splits.py` purga por tiempo preservando `DatetimeIndex` UTC (incluso con huecos en la frontera); `model.py` implementa la variante ganadora de Bloque 1 con predicciones finitas `> 0` y serializable; `uv run pytest -q`, `uv run ruff check .` y `uv run ruff format --check .` pasan en verde.
 
-- [ ] **Bloque 3 — Métricas, doble compuerta, percentiles `365d` y trazabilidad MLflow**
+- [x] **Bloque 3 — Métricas, doble compuerta, percentiles `365d` y trazabilidad MLflow**
   - **Archivos:** `src/mo_trading/training/{baselines,evaluate,train}.py`, `tests/test_{evaluate,training}.py` · **RF:** `RF-2, RF-3, RF-5, RF-6`.
   - **Hecho cuando:** `evaluate.py` calcula `MAE/RMSE/QLIKE/R²` vs `vol_1d`, rechaza valores `<= 0`/no finitos en `QLIKE` y evalúa compuertas `walk-forward` y `hold-out`; `train.py` calcula percentiles `365d` (`p33/p66`, rejilla `p0..p100`, cobertura real en historias `< 365d`), SHA-256 del dataset y bloquea guardado/registro tanto ante rechazo en *walk-forward* como en `hold-out` conservando métricas en MLflow; `uv run pytest -q` y `uv run ruff` en verde.
 
-- [ ] **Bloque 4 — Modo reproducible sin descarga en vivo e integración CLI**
+- [x] **Bloque 4 — Modo reproducible sin descarga en vivo e integración CLI**
   - **Archivos:** `src/mo_trading/cli.py`, `tests/test_cli.py` · **RF:** `RF-1, RF-6, RF-7`.
   - **Hecho cuando:** `mo-trading train --sin-ingesta` valida `raw_path` vía `validar_ohlcv` sin invocar `ccxt`, falla con código `1` si el crudo falta o es inválido, pasa `gap_holdout`, `cfg` y `huella_raw` al entrenamiento; tests de CLI (con y sin ingesta) más `uv run pytest -q` y `uv run ruff` en verde.
 
-- [ ] **Bloque 5 — Regeneración limpia de dataset procesado y modelo productivo** *(confirmar antes de sobrescribir `data/`, `models/`, `mlflow.db`)*
+- [x] **Bloque 5 — Regeneración limpia de dataset procesado y modelo productivo** *(confirmar antes de sobrescribir `data/`, `models/`, `mlflow.db`)*
   - **Archivos/artefactos:** `data/processed/dataset_volatilidad.parquet`, `models/volatilidad_btc_ridge_*.{pkl,_meta.json}`, `mlflow.db` · **RF:** Criterio 3.
   - **Hecho cuando:** `uv run mo-trading train --sin-ingesta` completa en verde sobre `data/raw/btcusdt_1h.parquet`, supera ambas puertas (`walk-forward` y `hold-out`), genera el dataset limpio, artefacto local + `meta.json` trazable (percentiles `365d`, `p0..p100`, SHA-256) y corrida `aprobado` en MLflow; suite completa (`pytest`, `ruff check`, `ruff format --check`) en verde.

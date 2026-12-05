@@ -31,7 +31,10 @@ features:
   cobertura_minima: 0.9
 
 training:
+  modelo_nombre: "volatilidad_btc_ridge"
   ridge_alpha: 1.0
+  target_transform: "none"
+  min_prediccion: 1.0e-6
   n_splits_walkforward: 5
   gap_walkforward: 24
   gap_holdout: 24

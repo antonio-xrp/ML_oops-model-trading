@@ -2,9 +2,12 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from typing import Literal
 
 import yaml
 from pydantic import BaseModel, Field, model_validator
+
+TargetTransform = Literal["none", "log", "log_smearing"]
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CONFIG_PATH = PROJECT_ROOT / "config" / "config.yaml"
@@ -67,7 +70,10 @@ class FeaturesConfig(BaseModel):
 
 
 class TrainingConfig(BaseModel):
+    modelo_nombre: str = Field(min_length=1)
     ridge_alpha: float = Field(gt=0)
+    target_transform: TargetTransform
+    min_prediccion: float = Field(gt=0.0)
     n_splits_walkforward: int = Field(gt=1)
     gap_walkforward: int = Field(ge=0)
     gap_holdout: int = Field(ge=0)
@@ -104,6 +110,21 @@ class Config(BaseModel):
     training: TrainingConfig
     inference: InferenceConfig
     mlflow: MLflowConfig
+
+    @model_validator(mode="after")
+    def _validar_integridad_temporal(self) -> Config:
+        horizonte = self.target.horizonte_horas
+        if self.training.gap_walkforward < horizonte:
+            raise ValueError(
+                f"'training.gap_walkforward' ({self.training.gap_walkforward}) debe ser >= "
+                f"'target.horizonte_horas' ({horizonte}) para evitar fuga temporal."
+            )
+        if self.training.gap_holdout < horizonte:
+            raise ValueError(
+                f"'training.gap_holdout' ({self.training.gap_holdout}) debe ser >= "
+                f"'target.horizonte_horas' ({horizonte}) para evitar fuga temporal."
+            )
+        return self
 
     @property
     def models_dir_abs(self) -> Path:

@@ -59,6 +59,22 @@ def test_cli_despacha_subcomando_train(monkeypatch: pytest.MonkeyPatch) -> None:
     assert llamado[0].data.exchange_id == "binance"
 
 
+def test_cli_despacha_train_sin_ingesta(monkeypatch: pytest.MonkeyPatch) -> None:
+    """RF-7: `mo-trading train --sin-ingesta` pasa `omitir_ingesta=True`."""
+    llamadas: list[tuple[Config, bool]] = []
+
+    def _fake_train(cfg: Config, *, omitir_ingesta: bool = False) -> int:
+        llamadas.append((cfg, omitir_ingesta))
+        return 0
+
+    monkeypatch.setattr(cli, "ejecutar_train", _fake_train)
+    codigo = cli.main(["train", "--sin-ingesta"])
+
+    assert codigo == 0
+    assert len(llamadas) == 1
+    assert llamadas[0][1] is True
+
+
 @pytest.mark.parametrize(
     ("estado", "codigo_esperado", "texto_esperado"),
     [
@@ -202,10 +218,10 @@ def test_cli_train_calcula_features_y_target_de_forma_independiente(
 
     monkeypatch.setattr(tgt_mod, "construir_target_volatilidad", _spy_target)
 
-    datos_entrenamiento: list[pd.DataFrame] = []
+    datos_entrenamiento: list[tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, str | None]] = []
 
-    def _fake_entrenar(_dev, _holdout, data_full, feats):  # type: ignore[no-untyped-def]
-        datos_entrenamiento.append(data_full)
+    def _fake_entrenar(dev_in, ho_in, data_full, feats, cfg=None, *, huella_raw=None):  # type: ignore[no-untyped-def]
+        datos_entrenamiento.append((dev_in, ho_in, data_full, huella_raw))
         assert feats == cfg.features.nombres
         return None
 
@@ -218,7 +234,121 @@ def test_cli_train_calcula_features_y_target_de_forma_independiente(
     assert horizonte_visto == [cfg.target.horizonte_horas]
     assert processed_path.exists()
     assert len(datos_entrenamiento) == 1
-    ds = datos_entrenamiento[0]
+    dev_out, ho_out, ds, huella_recibida = datos_entrenamiento[0]
+    assert huella_recibida == "sha256-ok"
+    assert isinstance(dev_out.index, pd.DatetimeIndex)
+    assert dev_out.index[-1] + pd.Timedelta(hours=cfg.training.gap_holdout) <= ho_out.index[0]
     assert list(ds.columns) == ["std_futura", *cfg.features.nombres]
     assert ds.notna().all().all()
     assert len(ds) == n - 720 - cfg.target.horizonte_horas
+
+
+def test_cli_train_sin_ingesta_valida_crudo_local_sin_descargar(
+    tmp_path: object, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RF-7: `--sin-ingesta` valida el parquet local y no invoca la ingesta en vivo."""
+    from pathlib import Path
+
+    import numpy as np
+
+    from mo_trading.config import cargar_config
+    from mo_trading.training import train as train_mod
+
+    ruta_base = Path(str(tmp_path))
+    raw_path = ruta_base / "raw.parquet"
+    processed_path = ruta_base / "processed.parquet"
+
+    rng = np.random.default_rng(19)
+    n = 850
+    fechas = pd.date_range("2024-01-01", periods=n, freq="1h", tz="UTC")
+    close = 50_000 * np.exp(np.cumsum(rng.normal(0, 0.004, n)))
+    df_raw = pd.DataFrame(
+        {
+            "open": close,
+            "high": close * 1.001,
+            "low": close * 0.999,
+            "close": close,
+            "volume": rng.uniform(100, 1000, n),
+        },
+        index=fechas,
+    )
+    df_raw.to_parquet(raw_path)
+
+    cfg = cargar_config()
+    cfg = cfg.model_copy(
+        update={
+            "data": cfg.data.model_copy(
+                update={"raw_path": raw_path, "processed_path": processed_path}
+            )
+        }
+    )
+
+    def _prohibido_ingesta(_cfg: Config) -> None:
+        raise AssertionError("No debe invocarse la ingesta en vivo con --sin-ingesta.")
+
+    monkeypatch.setattr(ingest_mod, "ejecutar_ingesta_validada", _prohibido_ingesta)
+
+    huellas: list[str | None] = []
+
+    def _fake_entrenar(dev_in, ho_in, _data, _feats, cfg=None, *, huella_raw=None):  # type: ignore[no-untyped-def]
+        assert dev_in.index[-1] + pd.Timedelta(hours=cfg.training.gap_holdout) <= ho_in.index[0]
+        huellas.append(huella_raw)
+        return None
+
+    monkeypatch.setattr(train_mod, "entrenar_y_registrar", _fake_entrenar)
+
+    codigo = cli.ejecutar_train(
+        cfg,
+        omitir_ingesta=True,
+        referencia_utc=fechas[-1] + pd.Timedelta(hours=2),
+    )
+
+    assert codigo == 0
+    assert processed_path.exists()
+    assert len(huellas) == 1
+    assert isinstance(huellas[0], str) and len(huellas[0]) == 64
+
+
+def test_cli_train_sin_ingesta_aborta_si_falta_o_es_invalido_el_crudo(
+    tmp_path: object, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """RF-7: `--sin-ingesta` retorna 1 si el crudo no existe o falla `validar_ohlcv`."""
+    from pathlib import Path
+
+    from mo_trading.config import cargar_config
+
+    ruta_base = Path(str(tmp_path))
+    raw_inexistente = ruta_base / "no_existe.parquet"
+    cfg = cargar_config()
+    cfg_faltante = cfg.model_copy(
+        update={"data": cfg.data.model_copy(update={"raw_path": raw_inexistente})}
+    )
+
+    assert cli.ejecutar_train(cfg_faltante, omitir_ingesta=True) == 1
+    assert "No se encontró" in capsys.readouterr().out
+
+    # Archivo existente pero con precio <= 0 (inválido para validar_ohlcv).
+    raw_corrupto = ruta_base / "corrupto.parquet"
+    idx = pd.date_range("2024-01-01", periods=5, freq="1h", tz="UTC")
+    pd.DataFrame(
+        {
+            "open": [10.0, -1.0, 10.0, 10.0, 10.0],
+            "high": [11.0, 11.0, 11.0, 11.0, 11.0],
+            "low": [9.0, -2.0, 9.0, 9.0, 9.0],
+            "close": [10.0, -1.0, 10.0, 10.0, 10.0],
+            "volume": [100.0] * 5,
+        },
+        index=idx,
+    ).to_parquet(raw_corrupto)
+    cfg_corrupto = cfg.model_copy(
+        update={"data": cfg.data.model_copy(update={"raw_path": raw_corrupto})}
+    )
+
+    assert (
+        cli.ejecutar_train(
+            cfg_corrupto, omitir_ingesta=True, referencia_utc=idx[-1] + pd.Timedelta(hours=2)
+        )
+        == 1
+    )
+    salida = capsys.readouterr().out
+    assert "rechazada" in salida.lower()

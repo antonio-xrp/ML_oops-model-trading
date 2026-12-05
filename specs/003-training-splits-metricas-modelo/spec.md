@@ -1,6 +1,6 @@
 # Spec 003 — Splits Temporales con Purga, Métricas, Calibración y Modelo Limpio
 
-- **Estado:** aprobada
+- **Estado:** implementada
 - **Activo e intervalo:** `BTC/USDT`, velas `1h` · **Referencia:** [docs/constitucion.md](../../docs/constitucion.md)
 
 ## Contexto y objetivo

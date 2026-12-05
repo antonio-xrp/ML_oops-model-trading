@@ -21,6 +21,9 @@ def test_cargar_config_por_defecto() -> None:
     assert cfg.data.max_reintentos == 3
     assert cfg.data.backoff_base_segundos == 1.0
     assert cfg.target.horizonte_horas == 24
+    assert cfg.training.modelo_nombre == "volatilidad_btc_ridge"
+    assert cfg.training.target_transform == "none"
+    assert cfg.training.min_prediccion == 1.0e-6
     assert cfg.training.gap_walkforward == 24
     assert cfg.training.gap_holdout == 24
     assert cfg.training.ventana_percentiles_dias == 365
@@ -78,6 +81,11 @@ def test_cargar_config_archivo_inexistente_lanza_error(tmp_path: Path) -> None:
         ("target", "horizonte_horas", 1),
         ("training", "holdout_frac", 1.0),
         ("training", "gap_holdout", -1),
+        ("training", "gap_holdout", 23),
+        ("training", "gap_walkforward", 23),
+        ("training", "modelo_nombre", ""),
+        ("training", "target_transform", "sqrt"),
+        ("training", "min_prediccion", 0.0),
         ("training", "ridge_alpha", 0.0),
         ("data", "max_gap_horas", 0),
         ("data", "limite_por_request", 0),
