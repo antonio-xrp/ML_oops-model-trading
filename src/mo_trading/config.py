@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 
 import yaml
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CONFIG_PATH = PROJECT_ROOT / "config" / "config.yaml"
@@ -38,11 +38,32 @@ class DataConfig(BaseModel):
 
 
 class TargetConfig(BaseModel):
-    horizonte_horas: int = Field(gt=0)
+    horizonte_horas: int = Field(ge=2)
 
 
 class FeaturesConfig(BaseModel):
     nombres: list[str] = Field(min_length=1)
+    ventanas_volatilidad_horas: dict[str, int] = Field(min_length=1)
+    ventana_volumen_horas: int = Field(ge=1)
+    cobertura_minima: float = Field(gt=0.0, le=1.0)
+
+    @model_validator(mode="after")
+    def _validar_coherencia(self) -> FeaturesConfig:
+        if len(set(self.nombres)) != len(self.nombres):
+            raise ValueError("'features.nombres' no puede contener nombres duplicados.")
+        for nombre, ventana in self.ventanas_volatilidad_horas.items():
+            if ventana < 2:
+                raise ValueError(
+                    f"La ventana de volatilidad '{nombre}' debe ser >= 2h (recibido: {ventana})."
+                )
+        esperadas = set(self.ventanas_volatilidad_horas) | {"vol_rel"}
+        if set(self.nombres) != esperadas:
+            raise ValueError(
+                "'features.nombres' debe coincidir exactamente con "
+                f"ventanas_volatilidad_horas + 'vol_rel' (esperadas={sorted(esperadas)}, "
+                f"recibidas={self.nombres})."
+            )
+        return self
 
 
 class TrainingConfig(BaseModel):

@@ -25,7 +25,15 @@ def test_cargar_config_por_defecto() -> None:
     assert cfg.training.gap_holdout == 24
     assert cfg.training.ventana_percentiles_dias == 365
     assert cfg.inference.min_velas_requeridas >= 720
-    assert len(cfg.features.nombres) > 0
+    assert cfg.features.nombres == ["vol_6h", "vol_1d", "vol_1w", "vol_1m", "vol_rel"]
+    assert cfg.features.ventanas_volatilidad_horas == {
+        "vol_6h": 6,
+        "vol_1d": 24,
+        "vol_1w": 168,
+        "vol_1m": 720,
+    }
+    assert cfg.features.ventana_volumen_horas == 20
+    assert cfg.features.cobertura_minima == 0.9
 
 
 def test_rutas_absolutas_se_resuelven_contra_project_root() -> None:
@@ -67,6 +75,7 @@ def test_cargar_config_archivo_inexistente_lanza_error(tmp_path: Path) -> None:
     ("seccion", "clave", "valor_invalido"),
     [
         ("target", "horizonte_horas", 0),
+        ("target", "horizonte_horas", 1),
         ("training", "holdout_frac", 1.0),
         ("training", "gap_holdout", -1),
         ("training", "ridge_alpha", 0.0),
@@ -77,6 +86,16 @@ def test_cargar_config_archivo_inexistente_lanza_error(tmp_path: Path) -> None:
         ("data", "backoff_base_segundos", -0.1),
         ("inference", "min_velas_requeridas", 0),
         ("features", "nombres", []),
+        ("features", "nombres", ["vol_6h", "vol_6h", "vol_1d", "vol_1w", "vol_1m", "vol_rel"]),
+        ("features", "nombres", ["vol_6h", "vol_1d", "vol_1w", "vol_rel"]),
+        (
+            "features",
+            "ventanas_volatilidad_horas",
+            {"vol_6h": 1, "vol_1d": 24, "vol_1w": 168, "vol_1m": 720},
+        ),
+        ("features", "ventana_volumen_horas", 0),
+        ("features", "cobertura_minima", 0.0),
+        ("features", "cobertura_minima", 1.01),
     ],
 )
 def test_config_rechaza_parametros_invalidos(
