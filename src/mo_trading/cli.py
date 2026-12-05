@@ -48,12 +48,12 @@ def ejecutar_train(cfg: Config) -> int:
         print("Ingesta rechazada. Se detiene el pipeline de entrenamiento.")
         return 1
 
-    df = pd.read_parquet(cfg.data.raw_path_abs)
+    df_raw = pd.read_parquet(cfg.data.raw_path_abs)
 
-    print("2. Construyendo target y features...")
-    df = construir_target_volatilidad(df, horizonte=cfg.target.horizonte_horas)
-    f, feats = construir_features_volatilidad(df)
-    data = df[["std_futura"]].join(f).dropna()
+    print("2. Construyendo features y target de forma independiente...")
+    f, feats = construir_features_volatilidad(df_raw, cfg.features)
+    df_target = construir_target_volatilidad(df_raw, horizonte=cfg.target.horizonte_horas)
+    data = df_target[["std_futura"]].join(f).dropna()
 
     cfg.data.processed_path_abs.parent.mkdir(parents=True, exist_ok=True)
     data.to_parquet(cfg.data.processed_path_abs)

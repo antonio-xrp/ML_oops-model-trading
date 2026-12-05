@@ -126,3 +126,99 @@ def test_cli_train_aborta_si_ingesta_es_rechazada(
     assert codigo == 1
     assert "histórico corrupto" in salida
     assert "detiene el pipeline" in salida.lower()
+
+
+def test_cli_train_calcula_features_y_target_de_forma_independiente(
+    tmp_path: object, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RF-7: `ejecutar_train` pasa `df_raw` sin target/retorno_log a features y alinea por fecha."""
+    from pathlib import Path
+
+    import numpy as np
+
+    from mo_trading.config import cargar_config
+    from mo_trading.features import volatility as feat_mod
+    from mo_trading.labeling import volatility_target as tgt_mod
+    from mo_trading.training import train as train_mod
+
+    ruta_base = Path(str(tmp_path))
+    raw_path = ruta_base / "raw.parquet"
+    processed_path = ruta_base / "processed.parquet"
+
+    rng = np.random.default_rng(7)
+    n = 800
+    fechas = pd.date_range("2024-01-01", periods=n, freq="1h", tz="UTC")
+    close = 50_000 * np.exp(np.cumsum(rng.normal(0, 0.004, n)))
+    df_raw = pd.DataFrame(
+        {
+            "open": close,
+            "high": close * 1.001,
+            "low": close * 0.999,
+            "close": close,
+            "volume": rng.uniform(100, 1000, n),
+        },
+        index=fechas,
+    )
+    df_raw.to_parquet(raw_path)
+
+    cfg = cargar_config()
+    cfg = cfg.model_copy(
+        update={
+            "data": cfg.data.model_copy(
+                update={"raw_path": raw_path, "processed_path": processed_path}
+            )
+        }
+    )
+
+    ok_ingesta = ResultadoIngesta(
+        estado="sin_cambios",
+        exchange_id="binance",
+        symbol="BTC/USDT",
+        timeframe="1h",
+        desde="2018-01-01T00:00:00Z",
+        total_velas=n,
+        huella_sha256="sha256-ok",
+    )
+    monkeypatch.setattr(ingest_mod, "ejecutar_ingesta_validada", lambda _cfg: ok_ingesta)
+
+    columnas_vistas_por_features: list[list[str]] = []
+    orig_features = feat_mod.construir_features_volatilidad
+
+    def _spy_features(df_in: pd.DataFrame, cfg_feat=None):  # type: ignore[no-untyped-def]
+        columnas_vistas_por_features.append(list(df_in.columns))
+        assert "retorno_log" not in df_in.columns
+        assert "std_futura" not in df_in.columns
+        assert cfg_feat == cfg.features
+        return orig_features(df_in, cfg_feat)
+
+    monkeypatch.setattr(feat_mod, "construir_features_volatilidad", _spy_features)
+
+    horizonte_visto: list[int | None] = []
+    orig_target = tgt_mod.construir_target_volatilidad
+
+    def _spy_target(df_in: pd.DataFrame, horizonte: int | None = None) -> pd.DataFrame:
+        horizonte_visto.append(horizonte)
+        return orig_target(df_in, horizonte=horizonte)
+
+    monkeypatch.setattr(tgt_mod, "construir_target_volatilidad", _spy_target)
+
+    datos_entrenamiento: list[pd.DataFrame] = []
+
+    def _fake_entrenar(_dev, _holdout, data_full, feats):  # type: ignore[no-untyped-def]
+        datos_entrenamiento.append(data_full)
+        assert feats == cfg.features.nombres
+        return None
+
+    monkeypatch.setattr(train_mod, "entrenar_y_registrar", _fake_entrenar)
+
+    codigo = cli.ejecutar_train(cfg)
+
+    assert codigo == 0
+    assert len(columnas_vistas_por_features) == 1
+    assert horizonte_visto == [cfg.target.horizonte_horas]
+    assert processed_path.exists()
+    assert len(datos_entrenamiento) == 1
+    ds = datos_entrenamiento[0]
+    assert list(ds.columns) == ["std_futura", *cfg.features.nombres]
+    assert ds.notna().all().all()
+    assert len(ds) == n - 720 - cfg.target.horizonte_horas

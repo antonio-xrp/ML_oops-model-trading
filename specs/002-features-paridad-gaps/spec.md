@@ -1,6 +1,6 @@
 # Spec 002 — Paridad Train/Serve de Features y Tratamiento de Huecos Temporales
 
-- **Estado:** aprobada
+- **Estado:** implementada
 - **Activo e intervalo:** `BTC/USDT`, velas `1h` · **Referencia:** [docs/constitucion.md](../../docs/constitucion.md)
 
 ## Contexto y objetivo
