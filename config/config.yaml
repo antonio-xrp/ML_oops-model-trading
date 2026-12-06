@@ -32,6 +32,9 @@ features:
 
 training:
   modelo_nombre: "volatilidad_btc_ridge"
+  alias_champion: "champion"
+  margen_mejora_champion: 0.0
+  champion_dir: "models/champion"
   ridge_alpha: 1.0
   target_transform: "none"
   min_prediccion: 1.0e-6

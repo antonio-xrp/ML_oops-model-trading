@@ -71,6 +71,9 @@ class FeaturesConfig(BaseModel):
 
 class TrainingConfig(BaseModel):
     modelo_nombre: str = Field(min_length=1)
+    alias_champion: str = Field(min_length=1)
+    margen_mejora_champion: float = Field(ge=0.0)
+    champion_dir: Path
     ridge_alpha: float = Field(gt=0)
     target_transform: TargetTransform
     min_prediccion: float = Field(gt=0.0)
@@ -129,6 +132,10 @@ class Config(BaseModel):
     @property
     def models_dir_abs(self) -> Path:
         return _resolver_ruta(self.models_dir)
+
+    @property
+    def champion_dir_abs(self) -> Path:
+        return _resolver_ruta(self.training.champion_dir)
 
 
 def cargar_config(path: Path | str | None = None) -> Config:

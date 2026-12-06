@@ -22,6 +22,10 @@ def test_cargar_config_por_defecto() -> None:
     assert cfg.data.backoff_base_segundos == 1.0
     assert cfg.target.horizonte_horas == 24
     assert cfg.training.modelo_nombre == "volatilidad_btc_ridge"
+    assert cfg.training.alias_champion == "champion"
+    assert cfg.training.margen_mejora_champion == 0.0
+    assert cfg.training.champion_dir == Path("models/champion")
+    assert cfg.champion_dir_abs == PROJECT_ROOT / "models/champion"
     assert cfg.training.target_transform == "none"
     assert cfg.training.min_prediccion == 1.0e-6
     assert cfg.training.gap_walkforward == 24
@@ -84,6 +88,8 @@ def test_cargar_config_archivo_inexistente_lanza_error(tmp_path: Path) -> None:
         ("training", "gap_holdout", 23),
         ("training", "gap_walkforward", 23),
         ("training", "modelo_nombre", ""),
+        ("training", "alias_champion", ""),
+        ("training", "margen_mejora_champion", -0.01),
         ("training", "target_transform", "sqrt"),
         ("training", "min_prediccion", 0.0),
         ("training", "ridge_alpha", 0.0),
