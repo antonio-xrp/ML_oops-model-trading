@@ -1,6 +1,6 @@
 # Spec 005 — Inferencia, API REST y Contenedor Local
 
-- **Estado:** borrador
+- **Estado:** implementada
 - **Activo e intervalo:** `BTC/USDT`, velas `1h` · **Referencia:** [docs/constitucion.md](../../docs/constitucion.md), [docs/api_contract.md](../../docs/api_contract.md)
 
 ## Contexto y objetivo
