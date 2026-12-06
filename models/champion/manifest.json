@@ -1,0 +1,46 @@
+{
+  "nombre": "volatilidad_btc_ridge",
+  "version": "20261205_211250",
+  "version_registro": "4",
+  "alias": "champion",
+  "fecha_promocion_utc": "2026-12-06T21:41:18.636922+00:00",
+  "firma": {
+    "inputs": [
+      {
+        "name": "vol_6h",
+        "dtype": "float64"
+      },
+      {
+        "name": "vol_1d",
+        "dtype": "float64"
+      },
+      {
+        "name": "vol_1w",
+        "dtype": "float64"
+      },
+      {
+        "name": "vol_1m",
+        "dtype": "float64"
+      },
+      {
+        "name": "vol_rel",
+        "dtype": "float64"
+      }
+    ],
+    "output": {
+      "name": "std_futura",
+      "dtype": "float64",
+      "min_exclusive": 0.0
+    }
+  },
+  "artefactos": {
+    "modelo": {
+      "archivo": "model.pkl",
+      "sha256": "bf614294c89989fe1b1d7f64783cffd86a9ffa8522defbd13e73e22bc7467c67"
+    },
+    "meta": {
+      "archivo": "meta.json",
+      "sha256": "f79aa321c6531440dadfe779480f4e0f6ac726fae4c6c3e45bed36a22432fc22"
+    }
+  }
+}

@@ -35,6 +35,6 @@ Sin nuevas dependencias en `pyproject.toml`. Requerirá confirmación previa ant
   - **Archivos:** `src/mo_trading/cli.py`, `tests/test_cli.py`, `.github/workflows/ci.yml` · **RF:** `RF-4, RF-5`.
   - **Hecho cuando:** `mo-trading models list` y `mo-trading models promote --version <N>` funcionan y retornan código `0`/`1` validados en `tests/test_cli.py`; `.github/workflows/ci.yml` valida sintaxis YAML y define `ruff check`, `ruff format --check`, `pytest` y `mo-trading info`; `uv run pytest -q` y `uv run ruff` en verde.
 
-- [ ] **Bloque 4 — Promoción inicial de `v4` a `@champion` y verificación integral** *(confirmar antes de modificar `mlflow.db` / `models/champion/`)*
+- [x] **Bloque 4 — Promoción inicial de `v4` a `@champion` y verificación integral** *(confirmar antes de modificar `mlflow.db` / `models/champion/`)*
   - **Archivos/artefactos:** `mlflow.db`, `models/champion/` · **RF:** Criterios 1–3.
   - **Hecho cuando:** `uv run mo-trading models promote --version 4` promueve el modelo limpio de Fase 1 (`volatilidad_btc_ridge_20261205_211250`), `mo-trading models list` confirma `@champion` en `v4`, `cargar_bundle_champion` pasa validación `SHA-256` y predicción `> 0` sin MLflow, y toda la suite (`pytest`, `ruff check`, `ruff format --check`) pasa en verde.
