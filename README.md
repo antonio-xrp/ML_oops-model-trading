@@ -1,6 +1,6 @@
 # mo_trading
 
-MVP de Machine Learning y ciclo MLOps para predecir la **volatilidad realizada futura (24h)** de **BTC/USDT** a partir de velas horarias (`1h`), orientado a exponerse mediante una API REST portable (local → VPS).
+MVP de Machine Learning y ciclo MLOps para predecir la **volatilidad realizada futura (24h)** de **BTC/USDT** a partir de velas horarias (`1h`), orientado a ejecutarse en local mediante CLI, API REST y contenedor Docker.
 
 > El modelo estima la **magnitud** esperada del movimiento, no su dirección.
 
@@ -41,5 +41,5 @@ Se puede indicar un archivo de configuración alternativo mediante `--config <ru
 ## Documentación
 
 - [Constitución del proyecto (v2.0)](docs/constitucion.md) — Principios innegociables de ML, calidad y MLOps.
-- [Arquitectura y roadmap](docs/architecture.md) — Estructura de módulos, flujo de datos y fases 0–4.
+- [Arquitectura y roadmap](docs/architecture.md) — Estructura de módulos, flujo de datos y fases 0–3.
 - [Contrato de la API](docs/api_contract.md) — Especificación de endpoints y formato JSON de predicción.
