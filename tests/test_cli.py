@@ -352,3 +352,98 @@ def test_cli_train_sin_ingesta_aborta_si_falta_o_es_invalido_el_crudo(
     )
     salida = capsys.readouterr().out
     assert "rechazada" in salida.lower()
+
+
+def test_cli_models_list_y_promote_e2e_sin_red(
+    tmp_path: object, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """RF-4: `models list` y `models promote --version N` gestionan @champion y errores."""
+    from datetime import UTC, datetime
+    from pathlib import Path
+
+    import mlflow
+    import numpy as np
+    import yaml
+
+    from mo_trading.config import DEFAULT_CONFIG_PATH, cargar_config
+    from mo_trading.training import train as train_mod
+    from mo_trading.training.splits import hold_out_split
+
+    ruta_base = Path(str(tmp_path))
+    tracking_uri = f"sqlite:///{ruta_base / 'mlflow_cli.db'}"
+    exp_name = "test_cli_models"
+    client = mlflow.tracking.MlflowClient(tracking_uri=tracking_uri)
+    client.create_experiment(exp_name, artifact_location=(ruta_base / "mlruns").as_uri())
+
+    datos_yaml = yaml.safe_load(DEFAULT_CONFIG_PATH.read_text(encoding="utf-8"))
+    datos_yaml["models_dir"] = str(ruta_base / "models")
+    datos_yaml["training"]["champion_dir"] = str(ruta_base / "models" / "champion")
+    datos_yaml["training"]["n_splits_walkforward"] = 3
+    datos_yaml["mlflow"]["tracking_uri"] = tracking_uri
+    datos_yaml["mlflow"]["experiment_name"] = exp_name
+    cfg_path = ruta_base / "config_cli.yaml"
+    cfg_path.write_text(yaml.safe_dump(datos_yaml), encoding="utf-8")
+    cfg = cargar_config(cfg_path)
+
+    # Sin versiones registradas aún -> retorna 0 con mensaje informativo.
+    assert cli.main(["--config", str(cfg_path), "models", "list"]) == 0
+    assert "No hay versiones aprobadas" in capsys.readouterr().out
+
+    # Entrenar una versión aprobada v1 (bootstrap @champion).
+    rng = np.random.default_rng(77)
+    n = 400
+    idx = pd.date_range("2024-01-01T00:00:00Z", periods=n, freq="1h", tz="UTC")
+    vol_1w = rng.uniform(0.003, 0.012, n)
+    vol_1m = vol_1w * rng.uniform(0.9, 1.1, n)
+    vol_1d = np.clip(vol_1w + rng.normal(0.0, 0.003, n), 0.001, 0.05)
+    df = pd.DataFrame(
+        {
+            "std_futura": np.clip(0.85 * vol_1w + 0.15 * vol_1m, 0.001, 0.1),
+            "vol_6h": vol_1d,
+            "vol_1d": vol_1d,
+            "vol_1w": vol_1w,
+            "vol_1m": vol_1m,
+            "vol_rel": rng.uniform(0.5, 2.0, n),
+        },
+        index=idx,
+    )
+    dev, holdout = hold_out_split(df, cfg.training.holdout_frac, cfg.training.gap_holdout)
+    res = train_mod.entrenar_y_registrar(
+        dev,
+        holdout,
+        df,
+        cfg.features.nombres,
+        cfg,
+        referencia_utc=datetime(2026, 12, 6, 15, 0, 0, tzinfo=UTC),
+    )
+    assert res is not None
+
+    assert cli.main(["--config", str(cfg_path), "models", "list"]) == 0
+    salida_list = capsys.readouterr().out
+    assert "v1" in salida_list
+    assert "@champion" in salida_list
+
+    assert cli.main(["--config", str(cfg_path), "models", "promote", "--version", "1"]) == 0
+    assert "Promovido v1 -> @champion" in capsys.readouterr().out
+
+    assert cli.main(["--config", str(cfg_path), "models", "promote", "--version", "999"]) == 1
+    assert "Error al promover versión 999" in capsys.readouterr().out
+
+
+def test_ci_workflow_valido_y_cubre_checks_requeridos() -> None:
+    """RF-5: verifica sintaxis YAML y pasos obligatorios de `.github/workflows/ci.yml`."""
+    import yaml
+
+    from mo_trading.config import PROJECT_ROOT
+
+    ci_path = PROJECT_ROOT / ".github" / "workflows" / "ci.yml"
+    assert ci_path.is_file()
+    ci = yaml.safe_load(ci_path.read_text(encoding="utf-8"))
+
+    pasos = ci["jobs"]["calidad-y-pruebas"]["steps"]
+    comandos = "\n".join(str(p.get("run", "")) for p in pasos)
+    assert "uv sync --locked" in comandos
+    assert "uv run ruff check ." in comandos
+    assert "uv run ruff format --check ." in comandos
+    assert "uv run pytest -q" in comandos
+    assert "uv run mo-trading info" in comandos

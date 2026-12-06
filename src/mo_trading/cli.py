@@ -107,7 +107,52 @@ def ejecutar_train(
         return 0
 
     _modelo, meta = resultado
-    print(f"   Modelo guardado: {meta['nombre']} ({meta['version']})")
+    promocion = meta.get("promocion", "aprobado")
+    print(f"   Modelo guardado: {meta['nombre']} ({meta['version']}) | promocion={promocion}")
+    return 0
+
+
+def ejecutar_models_list(cfg: Config) -> int:
+    """Lista las versiones aprobadas registradas identificando `@champion`."""
+    from mo_trading.training.registry import listar_versiones_modelo
+
+    versiones = listar_versiones_modelo(cfg)
+    if not versiones:
+        print(f"No hay versiones aprobadas registradas para '{cfg.training.modelo_nombre}'.")
+        return 0
+
+    print(
+        f"Versiones aprobadas de '{cfg.training.modelo_nombre}' "
+        f"(alias activo: @{cfg.training.alias_champion}):"
+    )
+    for item in versiones:
+        marca = f"@{cfg.training.alias_champion}" if item.es_champion else "         "
+        mae = f"{item.mae_holdout:.6f}" if item.mae_holdout is not None else "N/A"
+        qlike = f"{item.qlike_holdout:.4f}" if item.qlike_holdout is not None else "N/A"
+        art = item.version_artefacto or "N/A"
+        prom = item.promocion or "-"
+        print(
+            f"  v{item.version:<3} [{marca}] | artefacto={art:<15} | "
+            f"MAE_ho={mae} | QLIKE_ho={qlike} | promocion={prom}"
+        )
+    return 0
+
+
+def ejecutar_models_promote(cfg: Config, version: str) -> int:
+    """Promueve o revierte manualmente `@champion` hacia una versión aprobada."""
+    from mo_trading.training.registry import promover_version_a_champion
+
+    try:
+        manifest = promover_version_a_champion(version, cfg)
+    except (ValueError, FileNotFoundError) as exc:
+        print(f"Error al promover versión {version}: {exc}")
+        return 1
+
+    sha_modelo = manifest["artefactos"]["modelo"]["sha256"]
+    print(
+        f"Promovido v{manifest['version_registro']} -> @{manifest['alias']} "
+        f"({manifest['nombre']} {manifest['version']}) | SHA-256={sha_modelo}"
+    )
     return 0
 
 
@@ -135,6 +180,19 @@ def construir_parser() -> argparse.ArgumentParser:
         default=False,
         help="Entrena sobre los datos crudos locales validados sin descargar datos en vivo.",
     )
+    models_parser = subparsers.add_parser(
+        "models", help="Gestiona versiones registradas y el bundle @champion."
+    )
+    models_sub = models_parser.add_subparsers(dest="accion_models", required=True)
+    models_sub.add_parser("list", help="Lista versiones aprobadas e identifica @champion.")
+    promote_parser = models_sub.add_parser(
+        "promote", help="Promueve o revierte @champion hacia una versión aprobada."
+    )
+    promote_parser.add_argument(
+        "--version",
+        required=True,
+        help="Número de versión en MLflow Registry (p. ej. 4).",
+    )
     return parser
 
 
@@ -153,6 +211,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.sin_ingesta:
             return ejecutar_train(cfg, omitir_ingesta=True)
         return ejecutar_train(cfg)
+    if args.comando == "models":
+        if args.accion_models == "list":
+            return ejecutar_models_list(cfg)
+        if args.accion_models == "promote":
+            return ejecutar_models_promote(cfg, args.version)
 
     return 0
 

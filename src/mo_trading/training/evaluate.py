@@ -144,4 +144,5 @@ def evaluar_holdout(
     return {
         "metricas": metricas,
         "aprobado": aprobado,
+        "modelo": modelo_dev,
     }

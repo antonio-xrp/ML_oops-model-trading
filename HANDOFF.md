@@ -3,24 +3,23 @@
 > Foto viva de estado para abrir sesiones limpias entre fases (sobrescribir con `/handoff`, no acumular histórico).
 
 ## Objetivo activo
-**Fase 2 · Spec 004 (`004-mlops-champion-challenger-bundle-ci`)** en fase **`implement`** (`Bloque 1/4` cerrado): implementar `registry.py` + firmas/Champion vs Challenger en `train.py` (Bloque 2), CLI `mo-trading models` + `.github/workflows/ci.yml` (Bloque 3) y promoción inicial de `v4` (Bloque 4).
+**Fase 2 · Spec 004 (`004-mlops-champion-challenger-bundle-ci`)** en fase **`implement`** (`Bloques 1–3/4` cerrados): falta únicamente **Bloque 4** (promover `v4` como `@champion` inicial y publicar `models/champion/` previa confirmación) y cierre con `/sdd validate 004-mlops-champion-challenger-bundle-ci`.
 
 ## Estado verificado (2026-12-06)
-- **Fase 0 y Fase 1 COMPLETADAS** (Specs `001`, `002` y `003` cerradas: `implementada`, `CUMPLIDA`).
-- **Spec 004 — Bloque 1 cerrado:**
-  - `config/config.yaml` y `src/mo_trading/config.py`: añadidos `alias_champion="champion"`, `margen_mejora_champion=0.0`, `champion_dir="models/champion"` (`champion_dir_abs`).
-  - `src/mo_trading/training/bundle.py`: firma explícita, manifiesto `SHA-256`, validación estricta (`SHA-256`, firma, cargabilidad, predicción `> 0`) y publicación atómica por swap sin dependencia de MLflow en runtime.
-  - **Verificación real:** `164 passed` (`uv run pytest -q`), `uv run ruff check .` (`All checks passed!`), `uv run ruff format --check .` (`49 files already formatted`).
+- **Spec 004 — Bloques 1–3 cerrados:**
+  - **Bloque 1:** `config/config.yaml` + `src/mo_trading/config.py`, `src/mo_trading/training/bundle.py` (bundle atómico `models/champion/` con firma, `SHA-256` y verificación sin MLflow).
+  - **Bloque 2:** `src/mo_trading/training/registry.py` (`evaluar_champion_vs_challenger`, compatibilidad de esquema, `promover_version_a_champion`, `listar_versiones_modelo`), `evaluate.py` + `train.py` (firmas `infer_signature`, doble compuerta + *Champion vs Challenger*).
+  - **Bloque 3:** `src/mo_trading/cli.py` (`mo-trading models list` y `mo-trading models promote --version N`) y `.github/workflows/ci.yml`.
+- **Verificación real:** `171 passed` (`uv run pytest -q`), `uv run ruff check .` (`All checks passed!`), `uv run ruff format --check .` (`51 files already formatted`).
 - **Alcance del proyecto (`docs/architecture.md`):** portafolio local cerrando en **Fase 3** (API FastAPI + `Dockerfile`, sin VPS ni Fase 4).
 
 ## Decisiones vigentes
-- **Champion vs Challenger (`RF-2`):** re-evaluar `@champion` y candidato sobre el mismo `hold-out` actual; reemplaza solo si vence en `MAE` y `QLIKE` (conserva `@champion` en empate o incompatibilidad de esquema).
-- **Seguridad (`GEMINI.md`):** pedir confirmación explícita antes de promover `v4` en `mlflow.db` / `models/champion/` (Bloque 4).
+- Pedir confirmación explícita antes de ejecutar **Bloque 4** (`uv run mo-trading models promote --version 4`), que escribirá el alias `@champion` en `mlflow.db` y creará `models/champion/`.
 
 ## Archivos activos (rutas exactas)
-- `specs/004-mlops-champion-challenger-bundle-ci/{spec,plan}.md` (`Bloque 1/4` `[x]`)
-- `src/mo_trading/training/{bundle,registry,train}.py` (foco de Bloque 2)
-- `src/mo_trading/cli.py`, `.github/workflows/ci.yml`, `tests/`
+- `specs/004-mlops-champion-challenger-bundle-ci/{spec,plan}.md` (`Bloques 1–3/4` `[x]`)
+- `src/mo_trading/{config,cli}.py`, `src/mo_trading/training/{bundle,registry,evaluate,train}.py`
+- `.github/workflows/ci.yml`, `tests/test_{config,bundle,registry,training,cli}.py`
 
 ## Próximo paso exacto
-Ejecutar `/sdd implement 004-mlops-champion-challenger-bundle-ci Bloque 2` (o Bloques 2 y 3).
+Confirmar modificación de `mlflow.db` / `models/champion/`, ejecutar `/sdd implement 004-mlops-champion-challenger-bundle-ci Bloque 4` y cerrar con `/sdd validate 004-mlops-champion-challenger-bundle-ci`.

@@ -27,11 +27,11 @@ Sin nuevas dependencias en `pyproject.toml`. Requerirá confirmación previa ant
   - **Archivos:** `config/config.yaml`, `src/mo_trading/config.py`, `src/mo_trading/training/bundle.py`, `tests/test_{config,bundle}.py` · **RF:** `RF-3, RF-5`.
   - **Hecho cuando:** `Config` valida `alias_champion`, `margen_mejora_champion >= 0` y `champion_dir`; `bundle.py` publica y valida atómicamente `model.pkl`, `meta.json` y `manifest.json` (`SHA-256`, firma y predicción `> 0`), rechaza bundles corruptos preservando el previo y opera sin importar MLflow; `uv run pytest -q` y `uv run ruff` en verde.
 
-- [ ] **Bloque 2 — MLflow Registry con firmas, Champion vs Challenger y promoción/rollback**
+- [x] **Bloque 2 — MLflow Registry con firmas, Champion vs Challenger y promoción/rollback**
   - **Archivos:** `src/mo_trading/training/{registry,train}.py`, `tests/test_{registry,training}.py` · **RF:** `RF-1, RF-2, RF-3, RF-4`.
   - **Hecho cuando:** `train.py` adjunta firma MLflow en modelos aprobados y mantiene `rechazado` fuera del registro; `registry.py` cubre *bootstrap*, victoria, derrota, empate exacto, incompatibilidad de esquema y *rollback* seguro (rechazando versión inexistente/rechazada/corrupta e idempotente sobre `@champion`); `uv run pytest -q` y `uv run ruff` en verde.
 
-- [ ] **Bloque 3 — Subcomandos CLI `models` y workflow de CI en GitHub Actions**
+- [x] **Bloque 3 — Subcomandos CLI `models` y workflow de CI en GitHub Actions**
   - **Archivos:** `src/mo_trading/cli.py`, `tests/test_cli.py`, `.github/workflows/ci.yml` · **RF:** `RF-4, RF-5`.
   - **Hecho cuando:** `mo-trading models list` y `mo-trading models promote --version <N>` funcionan y retornan código `0`/`1` validados en `tests/test_cli.py`; `.github/workflows/ci.yml` valida sintaxis YAML y define `ruff check`, `ruff format --check`, `pytest` y `mo-trading info`; `uv run pytest -q` y `uv run ruff` en verde.
 

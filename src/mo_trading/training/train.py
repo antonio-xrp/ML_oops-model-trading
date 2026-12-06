@@ -11,10 +11,14 @@ import mlflow
 import mlflow.sklearn
 import numpy as np
 import pandas as pd
+from mlflow.models import infer_signature
+from mlflow.tracking import MlflowClient
 
 from mo_trading.config import CONFIG, Config
+from mo_trading.training.bundle import publicar_bundle_champion
 from mo_trading.training.evaluate import evaluar_holdout, walk_forward_evaluacion
 from mo_trading.training.model import construir_pipeline
+from mo_trading.training.registry import evaluar_candidato_contra_champion
 
 
 def _asegurar_indice_utc(index: pd.Index) -> pd.DatetimeIndex:
@@ -120,7 +124,7 @@ def guardar_modelo(
     meta: dict[str, Any],
     models_dir: Path | None = None,
 ) -> tuple[Path, Path]:
-    """Persiste el modelo y sus metadatos localmente (sin depender de MLflow en runtime)."""
+    """Persiste el modelo versionado y sus metadatos localmente."""
     destino = models_dir if models_dir is not None else CONFIG.models_dir_abs
     destino.mkdir(parents=True, exist_ok=True)
 
@@ -145,6 +149,8 @@ def _registrar_parametros_corrida(
 ) -> None:
     params: dict[str, Any] = {
         "modelo_nombre": cfg.training.modelo_nombre,
+        "alias_champion": cfg.training.alias_champion,
+        "margen_mejora_champion": cfg.training.margen_mejora_champion,
         "alpha": cfg.training.ridge_alpha,
         "target_transform": cfg.training.target_transform,
         "min_prediccion": cfg.training.min_prediccion,
@@ -178,70 +184,122 @@ def entrenar_y_registrar(
     huella_raw: str | None = None,
     referencia_utc: datetime | None = None,
 ) -> tuple[object, dict[str, Any]] | None:
-    """Orquesta walk-forward -> puerta -> hold-out -> puerta -> modelo final y MLflow."""
+    """Orquesta walk-forward -> hold-out -> Champion vs Challenger -> registro y bundle."""
     cfg_eff = cfg if cfg is not None else CONFIG
     ahora = (referencia_utc if referencia_utc is not None else datetime.now(UTC)).astimezone(UTC)
     huella_ds = calcular_huella_dataset_supervisado(data)
 
+    tracking_anterior = mlflow.get_tracking_uri()
     mlflow.set_tracking_uri(cfg_eff.mlflow.tracking_uri_abs)
     mlflow.set_experiment(cfg_eff.mlflow.experiment_name)
+    try:
+        run_name = f"{cfg_eff.training.modelo_nombre}_{ahora:%Y%m%d_%H%M%S}"
+        with mlflow.start_run(run_name=run_name):
+            _registrar_parametros_corrida(cfg_eff, dev, holdout, data, feats, huella_ds, huella_raw)
 
-    run_name = f"{cfg_eff.training.modelo_nombre}_{ahora:%Y%m%d_%H%M%S}"
-    with mlflow.start_run(run_name=run_name):
-        _registrar_parametros_corrida(cfg_eff, dev, holdout, data, feats, huella_ds, huella_raw)
+            # 1. Walk-forward con purga temporal
+            reporte_wf = walk_forward_evaluacion(
+                dev,
+                feats,
+                cfg_eff.training,
+                horizonte_horas=cfg_eff.target.horizonte_horas,
+            )
+            mlflow.log_metric("frac_ventanas_ganadas", reporte_wf["frac_ventanas_ganadas"])
+            for clave, valor in reporte_wf["resumen"].items():
+                mlflow.log_metric(f"wf_{clave}", valor)
+            for _, row in reporte_wf["detalle"].iterrows():
+                ventana = int(row["ventana"])
+                for col in reporte_wf["detalle"].columns:
+                    if col != "ventana":
+                        mlflow.log_metric(f"{col}_ventana_{ventana}", float(row[col]))
 
-        # 1. Walk-forward con purga temporal
-        reporte_wf = walk_forward_evaluacion(
-            dev,
-            feats,
-            cfg_eff.training,
-            horizonte_horas=cfg_eff.target.horizonte_horas,
-        )
-        mlflow.log_metric("frac_ventanas_ganadas", reporte_wf["frac_ventanas_ganadas"])
-        for clave, valor in reporte_wf["resumen"].items():
-            mlflow.log_metric(f"wf_{clave}", valor)
-        for _, row in reporte_wf["detalle"].iterrows():
-            ventana = int(row["ventana"])
-            for col in reporte_wf["detalle"].columns:
-                if col != "ventana":
-                    mlflow.log_metric(f"{col}_ventana_{ventana}", float(row[col]))
+            if not reporte_wf["aprobado"]:
+                mlflow.set_tags({"estado": "rechazado", "motivo_rechazo": "walk_forward"})
+                print("Modelo NO pasó la puerta de aceptación en walk-forward.")
+                return None
 
-        if not reporte_wf["aprobado"]:
-            mlflow.set_tags({"estado": "rechazado", "motivo_rechazo": "walk_forward"})
-            print("Modelo NO pasó la puerta de aceptación en walk-forward.")
-            return None
+            # 2. Hold-out: entrenado SOLO con dev, evaluado una única vez
+            reporte_ho = evaluar_holdout(dev, holdout, feats, cfg_eff.training)
+            for clave, valor in reporte_ho["metricas"].items():
+                mlflow.log_metric(f"{clave}_holdout", valor)
 
-        # 2. Hold-out: entrenado SOLO con dev, evaluado una única vez
-        reporte_ho = evaluar_holdout(dev, holdout, feats, cfg_eff.training)
-        for clave, valor in reporte_ho["metricas"].items():
-            mlflow.log_metric(f"{clave}_holdout", valor)
+            if not reporte_ho["aprobado"]:
+                mlflow.set_tags({"estado": "rechazado", "motivo_rechazo": "holdout"})
+                print("Modelo NO pasó la puerta de aceptación en hold-out (MAE y QLIKE vs vol_1d).")
+                return None
 
-        if not reporte_ho["aprobado"]:
-            mlflow.set_tags({"estado": "rechazado", "motivo_rechazo": "holdout"})
-            print("Modelo NO pasó la puerta de aceptación en hold-out (MAE y QLIKE vs vol_1d).")
-            return None
+            # 3. Champion vs Challenger sobre el mismo hold-out actual
+            res_cc = evaluar_candidato_contra_champion(
+                reporte_ho.get("modelo"),
+                holdout,
+                feats,
+                reporte_ho["metricas"],
+                cfg_eff,
+            )
+            if res_cc.metricas_champion is not None:
+                for clave, valor in res_cc.metricas_champion.items():
+                    mlflow.log_metric(f"{clave}_champion_holdout", valor)
 
-        # 3. Modelo final: entrenado con todo el conjunto supervisado limpio
-        meta = construir_metadata(
-            data,
-            feats,
-            cfg_eff,
-            huella_raw=huella_raw,
-            referencia_utc=ahora,
-        )
-        modelo_final = construir_pipeline(cfg_eff.training)
-        modelo_final.fit(data[feats], data["std_futura"])
+            # 4. Modelo candidato final entrenado con todo el conjunto supervisado limpio
+            meta = construir_metadata(
+                data,
+                feats,
+                cfg_eff,
+                huella_raw=huella_raw,
+                referencia_utc=ahora,
+            )
+            modelo_final = construir_pipeline(cfg_eff.training)
+            modelo_final.fit(data[feats], data["std_futura"])
 
-        mlflow.sklearn.log_model(
-            modelo_final,
-            name="modelo",
-            registered_model_name=cfg_eff.training.modelo_nombre,
-            skops_trusted_types=["mo_trading.training.model.ModeloVolatilidad"],
-        )
-        mlflow.log_dict(meta, "meta.json")
-        mlflow.set_tag("estado", "aprobado")
+            muestra_firma = data[feats].iloc[: min(5, len(data))]
+            firma = infer_signature(muestra_firma, modelo_final.predict(muestra_firma))
 
-        # 4. Persistencia local desacoplada de MLflow
-        guardar_modelo(modelo_final, meta, models_dir=cfg_eff.models_dir_abs)
-        print(f"Modelo aprobado y guardado: {meta['nombre']} ({meta['version']})")
-        return modelo_final, meta
+            model_info = mlflow.sklearn.log_model(
+                modelo_final,
+                name="modelo",
+                registered_model_name=cfg_eff.training.modelo_nombre,
+                signature=firma,
+                skops_trusted_types=["mo_trading.training.model.ModeloVolatilidad"],
+            )
+            version_registro = str(model_info.registered_model_version)
+
+            mlflow.log_dict(meta, "meta.json")
+            mlflow.set_tags(
+                {
+                    "estado": "aprobado",
+                    "promocion": res_cc.decision,
+                    "es_bootstrap": str(res_cc.es_bootstrap).lower(),
+                }
+            )
+            guardar_modelo(modelo_final, meta, models_dir=cfg_eff.models_dir_abs)
+
+            if res_cc.decision == "promovido":
+                publicar_bundle_champion(
+                    modelo_final,
+                    meta,
+                    cfg_eff.champion_dir_abs,
+                    alias=cfg_eff.training.alias_champion,
+                    version_registro=version_registro,
+                    referencia_utc=ahora,
+                )
+                client = MlflowClient(tracking_uri=cfg_eff.mlflow.tracking_uri_abs)
+                client.set_registered_model_alias(
+                    cfg_eff.training.modelo_nombre,
+                    cfg_eff.training.alias_champion,
+                    version_registro,
+                )
+                print(
+                    f"Modelo aprobado y promovido a @{cfg_eff.training.alias_champion} "
+                    f"(v{version_registro}): {meta['nombre']} ({meta['version']})"
+                )
+            else:
+                print(f"Modelo aprobado pero {res_cc.decision}: {res_cc.motivo}")
+
+            meta_salida = {
+                **meta,
+                "version_registro": version_registro,
+                "promocion": res_cc.decision,
+            }
+            return modelo_final, meta_salida
+    finally:
+        mlflow.set_tracking_uri(tracking_anterior)

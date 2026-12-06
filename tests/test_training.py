@@ -48,16 +48,26 @@ def _dataset_entrenamiento(
 
 
 def _config_aislada(tmp_path: Path) -> Config:
+    tracking_uri = f"sqlite:///{tmp_path / 'mlflow_test.db'}"
+    exp_name = "test_spec003"
+    client = mlflow.tracking.MlflowClient(tracking_uri=tracking_uri)
+    client.create_experiment(exp_name, artifact_location=(tmp_path / "mlruns").as_uri())
+
     return CONFIG.model_copy(
         update={
             "models_dir": tmp_path / "models",
             "training": CONFIG.training.model_copy(
-                update={"n_splits_walkforward": 3, "gap_walkforward": 24, "gap_holdout": 24}
+                update={
+                    "champion_dir": tmp_path / "models" / "champion",
+                    "n_splits_walkforward": 3,
+                    "gap_walkforward": 24,
+                    "gap_holdout": 24,
+                }
             ),
             "mlflow": CONFIG.mlflow.model_copy(
                 update={
-                    "tracking_uri": f"sqlite:///{tmp_path / 'mlflow_test.db'}",
-                    "experiment_name": "test_spec003",
+                    "tracking_uri": tracking_uri,
+                    "experiment_name": exp_name,
                 }
             ),
         }
@@ -171,10 +181,24 @@ def test_entrenar_y_registrar_aprobado_persiste_modelo_y_traza_mlflow(tmp_path: 
     assert len(runs) == 1
     run = runs[0]
     assert run.data.tags["estado"] == "aprobado"
+    assert run.data.tags["promocion"] == "promovido"
     assert run.data.params["target_transform"] == "none"
     assert run.data.params["raw_sha256"] == "raw-sha-ok"
     for metrica in ("MAE_holdout", "RMSE_holdout", "QLIKE_holdout", "R2_holdout", "wf_QLIKE"):
         assert metrica in run.data.metrics
+
+    # Spec 004 RF-1/RF-3: versión registrada con firma explícita y bundle @champion publicado.
+    mv = client.get_model_version_by_alias(cfg.training.modelo_nombre, cfg.training.alias_champion)
+    assert str(mv.version) == "1"
+    prev_uri = mlflow.get_tracking_uri()
+    mlflow.set_tracking_uri(cfg.mlflow.tracking_uri_abs)
+    try:
+        modelo_info = mlflow.models.get_model_info(mv.source)
+    finally:
+        mlflow.set_tracking_uri(prev_uri)
+    assert modelo_info.signature is not None
+    assert list(modelo_info.signature.inputs.input_names()) == feats
+    assert (cfg.champion_dir_abs / "manifest.json").is_file()
 
 
 def test_entrenar_y_registrar_rechazado_en_walkforward_no_guarda_modelo(tmp_path: Path) -> None:
@@ -198,6 +222,8 @@ def test_entrenar_y_registrar_rechazado_en_walkforward_no_guarda_modelo(tmp_path
     assert run.data.tags["motivo_rechazo"] == "walk_forward"
     assert "wf_MAE" in run.data.metrics
     assert "MAE_holdout" not in run.data.metrics
+    assert client.search_registered_models() == []
+    assert not cfg.champion_dir_abs.exists()
 
 
 def test_entrenar_y_registrar_rechazado_en_holdout_conserva_metricas_sin_guardar(
