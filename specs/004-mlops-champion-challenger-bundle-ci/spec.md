@@ -1,6 +1,6 @@
 # Spec 004 — MLOps Core: Registro con Firmas, Champion vs Challenger, Bundle e Integración Continua
 
-- **Estado:** aprobada
+- **Estado:** implementada
 - **Activo e intervalo:** `BTC/USDT`, velas `1h` · **Referencia:** [docs/constitucion.md](../../docs/constitucion.md)
 
 ## Contexto y objetivo
